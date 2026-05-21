@@ -1,30 +1,110 @@
 import { Hono } from 'hono';
-import type { OnAppInstallRequest, TriggerResponse } from '@devvit/web/shared';
-import { context } from '@devvit/web/server';
+import type {
+  OnAppInstallRequest,
+  OnCommentCreateRequest,
+  OnPostCreateRequest,
+  TriggerResponse,
+} from '@devvit/web/shared';
 import { createPost } from '../core/post';
+import { addTimelineEvent } from '../services/auditLogService';
+import { processNewContent } from '../services/moderationPipeline';
+import { getPolicy } from '../services/policyService';
+import { getScope } from '../storage/keys';
 
 export const triggers = new Hono();
 
+const withPrefix = (kind: 't1' | 't3', id?: string) => {
+  if (!id) return `${kind}_unknown`;
+  return id.startsWith(`${kind}_`) ? id : `${kind}_${id}`;
+};
+
 triggers.post('/on-app-install', async (c) => {
   try {
+    await getPolicy();
     const post = await createPost();
     const input = await c.req.json<OnAppInstallRequest>();
+
+    await addTimelineEvent({
+      title: 'RedDefence AI installed',
+      detail: `Command center post created for ${input.subreddit?.name ?? 'this subreddit'}.`,
+      severity: 'success',
+      source: 'system',
+    });
 
     return c.json<TriggerResponse>(
       {
         status: 'success',
-        message: `Post created in subreddit ${context.subredditName} with id ${post.id} (trigger: ${input.type})`,
+        message: `Post created with id ${post.id}`,
       },
       200
     );
   } catch (error) {
-    console.error(`Error creating post: ${error}`);
+    console.error(`Error creating RedDefence post: ${error}`);
     return c.json<TriggerResponse>(
       {
         status: 'error',
-        message: 'Failed to create post',
+        message: 'Failed to initialize RedDefence AI',
       },
       400
     );
+  }
+});
+
+triggers.post('/on-comment-create', async (c) => {
+  try {
+    const input = await c.req.json<OnCommentCreateRequest>();
+    const scope = getScope();
+    const comment = input.comment;
+    const post = input.post;
+    if (!comment?.body) return c.json<TriggerResponse>({}, 200);
+
+    await processNewContent({
+      contentId: withPrefix('t1', comment.id),
+      contentType: 'comment',
+      author: input.author?.name ?? comment.author ?? 'unknown',
+      subredditId: input.subreddit?.id ?? scope.subredditId,
+      subredditName: input.subreddit?.name ?? scope.subredditName,
+      threadId: post?.id ? withPrefix('t3', post.id) : withPrefix('t3', comment.postId),
+      threadTitle: post?.title ?? 'Live Reddit thread',
+      text: comment.body,
+      permalink: comment.permalink,
+      createdAt: comment.createdAt
+        ? new Date(comment.createdAt * 1000).toISOString()
+        : undefined,
+      source: 'live',
+    });
+
+    return c.json<TriggerResponse>({}, 200);
+  } catch (error) {
+    console.error(`Comment trigger failed: ${error}`);
+    return c.json<TriggerResponse>({}, 200);
+  }
+});
+
+triggers.post('/on-post-create', async (c) => {
+  try {
+    const input = await c.req.json<OnPostCreateRequest>();
+    const scope = getScope();
+    const post = input.post;
+    if (!post?.title && !post?.selftext) return c.json<TriggerResponse>({}, 200);
+
+    await processNewContent({
+      contentId: withPrefix('t3', post.id),
+      contentType: 'post',
+      author: input.author?.name ?? 'unknown',
+      subredditId: input.subreddit?.id ?? scope.subredditId,
+      subredditName: input.subreddit?.name ?? scope.subredditName,
+      threadId: withPrefix('t3', post.id),
+      threadTitle: post.title,
+      text: `${post.title}\n\n${post.selftext ?? ''}`,
+      permalink: post.permalink,
+      createdAt: post.createdAt ? new Date(post.createdAt * 1000).toISOString() : undefined,
+      source: 'live',
+    });
+
+    return c.json<TriggerResponse>({}, 200);
+  } catch (error) {
+    console.error(`Post trigger failed: ${error}`);
+    return c.json<TriggerResponse>({}, 200);
   }
 });

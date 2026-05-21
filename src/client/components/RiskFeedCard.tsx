@@ -1,0 +1,82 @@
+import { AlertTriangle, Check, MessageSquareReply, RotateCcw, ShieldX } from 'lucide-react';
+import type { ContentDecision } from '../../shared/types';
+import { percent, timeAgo, titleCase } from '../lib/format';
+import { Badge, Button, RiskMeter, TimeBadge } from './ui';
+
+export const RiskFeedCard = ({
+  decision,
+  onAction,
+}: {
+  decision: ContentDecision;
+  onAction: (
+    decision: ContentDecision,
+    action: 'remove' | 'warn' | 'mark-safe' | 'mark-false-positive' | 'rollback' | 'reply'
+  ) => void;
+}) => {
+  const tone =
+    decision.riskScore >= 90
+      ? 'danger'
+      : decision.riskScore >= 75
+        ? 'warn'
+        : decision.riskScore >= 50
+          ? 'ai'
+          : 'good';
+
+  return (
+    <article className="rounded-lg border border-white/10 bg-white/[0.045] p-4">
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+        <div className="min-w-0 flex-1">
+          <div className="mb-3 flex flex-wrap items-center gap-2">
+            <Badge tone={tone}>{decision.riskScore >= 90 ? 'High-Risk' : titleCase(decision.category)}</Badge>
+            <Badge tone="neutral">{titleCase(decision.contentType)}</Badge>
+            <TimeBadge label={timeAgo(decision.createdAt)} />
+          </div>
+          <h3 className="text-base font-semibold text-slate-50">
+            u/{decision.author}
+            <span className="font-normal text-slate-500"> · {decision.threadTitle ?? 'Thread'}</span>
+          </h3>
+          <blockquote className="mt-3 rounded-md border-l-2 border-red-300/50 bg-black/20 px-4 py-3 text-sm leading-6 text-slate-200">
+            "{decision.excerpt}"
+          </blockquote>
+          <div className="mt-4 grid gap-3 md:grid-cols-[1fr_220px]">
+            <div>
+              <div className="mb-2 flex flex-wrap gap-2">
+                <Badge tone="info">Confidence {percent(decision.confidence)}</Badge>
+                <Badge tone="ai">{decision.matchedRule ?? 'No rule matched'}</Badge>
+                <Badge tone="neutral">{titleCase(decision.actionTaken)}</Badge>
+              </div>
+              <ul className="space-y-1 text-sm text-slate-400">
+                {decision.evidence.slice(0, 3).map((item) => (
+                  <li key={item} className="flex gap-2">
+                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-300" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <RiskMeter value={decision.riskScore} />
+          </div>
+        </div>
+
+        <div className="grid min-w-[220px] grid-cols-2 gap-2 xl:grid-cols-1">
+          <Button onClick={() => onAction(decision, 'remove')} tone="danger" title="Remove content">
+            <ShieldX className="h-4 w-4" />
+            Remove
+          </Button>
+          <Button onClick={() => onAction(decision, 'warn')} tone="ai" title="Warn user">
+            <MessageSquareReply className="h-4 w-4" />
+            Warn
+          </Button>
+          <Button onClick={() => onAction(decision, 'mark-safe')} tone="good" title="Mark safe">
+            <Check className="h-4 w-4" />
+            Safe
+          </Button>
+          <Button onClick={() => onAction(decision, 'rollback')} title="Rollback action">
+            <RotateCcw className="h-4 w-4" />
+            Undo
+          </Button>
+        </div>
+      </div>
+    </article>
+  );
+};

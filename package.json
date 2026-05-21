@@ -1,6 +1,6 @@
 {
   "private": true,
-  "name": "<% name %>",
+  "name": "reddefences",
   "version": "0.0.0",
   "license": "BSD-3-Clause",
   "type": "module",
@@ -9,7 +9,7 @@
     "deploy": "npm run type-check && npm run lint && devvit upload",
     "dev": "devvit playtest",
     "launch": "npm run deploy && devvit publish",
-    "lint": "eslint 'src/**/*.{ts,tsx}'",
+    "lint": "eslint \"src/**/*.{ts,tsx}\"",
     "login": "devvit login",
     "prettier": "prettier --write .",
     "type-check": "tsc --build"
@@ -22,7 +22,9 @@
     "@devvit/web": "0.12.24",
     "@hono/node-server": "2.0.3",
     "devvit": "0.12.24",
+    "dotenv": "^17.4.2",
     "hono": "4.12.21",
+    "lucide-react": "^1.16.0",
     "react": "19.2.6",
     "react-dom": "19.2.6"
   },
