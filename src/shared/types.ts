@@ -24,6 +24,13 @@ export type DuplicateStatus = 'open' | 'reviewed' | 'removed' | 'ignored';
 export type ThreadStatus = 'stable' | 'heated' | 'under_attack';
 export type RuleQuestionStatus = 'answered' | 'drafted' | 'ignored';
 
+export type ModeratorAccess = {
+  isModerator: boolean;
+  username?: string | undefined;
+  subredditName: string;
+  reason?: 'not_signed_in' | 'not_subreddit_moderator' | 'moderator_check_failed' | undefined;
+};
+
 export type PolicyConfig = {
   subredditId: string;
   mode: ModerationMode;

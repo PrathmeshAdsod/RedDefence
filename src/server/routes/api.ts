@@ -4,8 +4,10 @@ import type {
   ActionRequest,
   AskRedDefenceRequest,
   DashboardResponse,
+  ModeratorAccess,
   PolicyConfig,
 } from '../../shared/types';
+import { getModeratorAccess } from '../services/accessControl';
 import { answerAskRedDefence } from '../services/askReddefenceService';
 import {
   activateShieldAudit,
@@ -35,6 +37,7 @@ type ErrorResponse = {
 };
 
 export const api = new Hono();
+const modOnlyMessage = 'RedDefence AI is available only to moderators of this subreddit.';
 
 const handle = async <T>(c: Context, fn: () => Promise<T>) => {
   try {
@@ -45,6 +48,24 @@ const handle = async <T>(c: Context, fn: () => Promise<T>) => {
     return c.json<ErrorResponse>({ status: 'error', message }, 500);
   }
 };
+
+api.get('/access', async (c) => handle(c, () => getModeratorAccess()));
+
+api.use('*', async (c, next) => {
+  const access = await getModeratorAccess();
+  if (!access.isModerator) {
+    return c.json<ErrorResponse & { access: ModeratorAccess }>(
+      {
+        status: 'error',
+        message: modOnlyMessage,
+        access,
+      },
+      403
+    );
+  }
+
+  return next();
+});
 
 api.get('/dashboard', async (c) =>
   handle(c, async (): Promise<DashboardResponse> => {

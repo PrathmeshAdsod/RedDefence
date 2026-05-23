@@ -8,6 +8,7 @@ import type {
   DashboardResponse,
   DuplicateCluster,
   IncidentTimelineEvent,
+  ModeratorAccess,
   PolicyConfig,
   RuleQuestion,
   ShadowPreview,
@@ -17,9 +18,21 @@ import type {
 
 const jsonHeaders = { 'Content-Type': 'application/json' };
 
+const errorMessage = async (response: Response) => {
+  const text = await response.text().catch(() => '');
+  if (!text) return `Request failed: ${response.status}`;
+
+  try {
+    const body = JSON.parse(text) as { message?: string };
+    return body.message ?? text;
+  } catch {
+    return text;
+  }
+};
+
 export const getJson = async <T>(path: string): Promise<T> => {
   const response = await fetch(path);
-  if (!response.ok) throw new Error(`Request failed: ${response.status}`);
+  if (!response.ok) throw new Error(await errorMessage(response));
   return response.json() as Promise<T>;
 };
 
@@ -30,13 +43,13 @@ export const postJson = async <T>(path: string, body: unknown = {}): Promise<T> 
     body: JSON.stringify(body),
   });
   if (!response.ok) {
-    const message = await response.text().catch(() => '');
-    throw new Error(message || `Request failed: ${response.status}`);
+    throw new Error(await errorMessage(response));
   }
   return response.json() as Promise<T>;
 };
 
 export const api = {
+  access: () => getJson<ModeratorAccess>('/api/access'),
   dashboard: () => getJson<DashboardResponse>('/api/dashboard'),
   liveFeed: () => getJson<ContentDecision[]>('/api/live-risk-feed'),
   riskyUsers: () => getJson<UserRiskProfile[]>('/api/risky-users'),

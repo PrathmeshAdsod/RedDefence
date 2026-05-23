@@ -66,13 +66,13 @@ export const Layout = ({
   onRefresh: () => void;
   busy?: boolean | undefined;
 }) => (
-  <div className="min-h-screen bg-[#080b12] text-slate-100">
-    <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_18%_10%,rgba(225,29,72,0.16),transparent_30%),radial-gradient(circle_at_82%_0%,rgba(56,189,248,0.13),transparent_32%),linear-gradient(180deg,rgba(15,23,42,0.92),rgba(2,6,23,0.98))]" />
+  <div className="min-h-screen bg-[#050812] text-slate-100">
+    <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_18%_8%,rgba(14,165,233,0.18),transparent_32%),radial-gradient(circle_at_82%_0%,rgba(99,102,241,0.14),transparent_34%),radial-gradient(circle_at_56%_100%,rgba(20,184,166,0.08),transparent_34%),linear-gradient(180deg,rgba(8,13,28,0.94),rgba(2,6,23,0.99))]" />
     <div className="relative grid min-h-screen lg:grid-cols-[260px_1fr]">
       <aside className="border-r border-white/10 bg-slate-950/72 backdrop-blur-xl">
         <div className="flex h-20 items-center gap-3 border-b border-white/10 px-5">
-          <div className="grid h-11 w-11 place-items-center rounded-lg border border-red-400/30 bg-red-500/15">
-            <Shield className="h-6 w-6 text-red-200" />
+          <div className="grid h-11 w-11 place-items-center rounded-lg border border-sky-300/35 bg-sky-400/10 shadow-[0_0_34px_rgba(14,165,233,0.18)]">
+            <Shield className="h-6 w-6 text-sky-100" />
           </div>
           <div>
             <div className="text-lg font-semibold tracking-tight">RedDefence AI</div>
@@ -138,11 +138,11 @@ export const Layout = ({
                 <Gauge className="h-4 w-4" />
                 Refresh
               </Button>
-              <Button onClick={onClearData} disabled={busy} tone="danger" title="Clear stored RedDefence data for this subreddit">
+              <Button onClick={onClearData} disabled={busy} title="Clear stored RedDefence data for this subreddit">
                 <Trash2 className="h-4 w-4" />
                 Clear Stored Data
               </Button>
-              <Button onClick={onShield} disabled={busy} tone="danger" title="Activate Emergency Shield">
+              <Button onClick={onShield} disabled={busy} tone="ai" title="Activate Emergency Shield">
                 <Siren className="h-4 w-4" />
                 Activate Shield
               </Button>

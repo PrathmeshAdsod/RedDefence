@@ -25,6 +25,7 @@ RedDefence AI gives moderators a premium command center inside Reddit:
 - **Audit Log + Rollback** so every action has evidence, confidence, rule match, actor, status, and reversal path.
 - **Ask RedDefence** for quick answers like "What happened in the last hour?" or "Why is threat level high?"
 - **Live Testing Mode** for real subreddit checks with friends or test accounts.
+- **Moderator-only access**: the subreddit menu is moderator-only, the splash screen checks moderator status, and all dashboard/action APIs reject non-moderators.
 
 ## Safety Philosophy
 
@@ -42,6 +43,7 @@ Hard safety constraints:
 - No auto-removal below configured thresholds.
 - No repeated warning spam; warnings have cooldown logic.
 - Every automated action writes an audit log and supports rollback.
+- Dashboard data, queues, policy controls, and action endpoints are visible only to moderators of the installed subreddit.
 
 ## Architecture
 
@@ -110,7 +112,7 @@ Core services:
 9. Open **Policy Lab** and adjust thresholds.
 10. Open **Audit Log** and roll back an action.
 
-See [DEMO_SCRIPT.md](./DEMO_SCRIPT.md) for a short recording script.
+See [DEMO.md](./DEMO.md) for the full real-account comment sequence and recording flow. Use [DEMO_SCRIPT.md](./DEMO_SCRIPT.md) for the shorter voiceover outline.
 
 ## Screenshots
 

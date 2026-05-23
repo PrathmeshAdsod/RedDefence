@@ -30,7 +30,7 @@ export const Overview = ({
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(330px,0.75fr)]">
         <div className="space-y-5">
-          <Panel title="Live Risk Feed" eyebrow="Priority queue" action={<Badge tone="danger">Evidence first</Badge>}>
+          <Panel title="Live Risk Feed" eyebrow="Priority queue" action={<Badge tone="info">Evidence first</Badge>}>
             <div className="space-y-3">
               {liveFeed.length ? (
                 liveFeed.slice(0, 5).map((item: ContentDecision) => (
@@ -124,7 +124,7 @@ export const Overview = ({
             <div className="space-y-3">
               {timeline.slice(0, 5).map((event) => (
                 <div key={event.id} className="flex gap-3">
-                  <div className="mt-1 h-2.5 w-2.5 rounded-full bg-gradient-to-br from-sky-300 to-red-300" />
+                  <div className="mt-1 h-2.5 w-2.5 rounded-full bg-gradient-to-br from-sky-300 to-violet-300" />
                   <div>
                     <div className="text-sm font-semibold text-slate-100">{event.title}</div>
                     <div className="text-xs text-slate-500">{event.detail}</div>
@@ -139,8 +139,8 @@ export const Overview = ({
       <div className="grid gap-5 xl:grid-cols-[1fr_420px]">
         <Panel title="Emergency Shield" eyebrow="Temporary strict mode">
           <div className="grid gap-3 md:grid-cols-4">
-            <div className="rounded-lg border border-red-400/20 bg-red-500/10 p-4">
-              <Siren className="mb-3 h-5 w-5 text-red-200" />
+            <div className="rounded-lg border border-sky-400/20 bg-sky-500/10 p-4">
+              <Siren className="mb-3 h-5 w-5 text-sky-200" />
               <div className="font-semibold">Strict thresholds</div>
               <p className="mt-1 text-sm text-slate-400">Lower warning threshold, higher duplicate sensitivity.</p>
             </div>

@@ -33,9 +33,9 @@ export const RiskFeedCard = ({
           </div>
           <h3 className="text-base font-semibold text-slate-50">
             u/{decision.author}
-            <span className="font-normal text-slate-500"> · {decision.threadTitle ?? 'Thread'}</span>
+            <span className="font-normal text-slate-500"> - {decision.threadTitle ?? 'Thread'}</span>
           </h3>
-          <blockquote className="mt-3 rounded-md border-l-2 border-red-300/50 bg-black/20 px-4 py-3 text-sm leading-6 text-slate-200">
+          <blockquote className="mt-3 rounded-md border-l-2 border-sky-300/55 bg-sky-950/20 px-4 py-3 text-sm leading-6 text-slate-200">
             "{decision.excerpt}"
           </blockquote>
           <div className="mt-4 grid gap-3 md:grid-cols-[1fr_220px]">

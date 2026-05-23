@@ -6,13 +6,13 @@ export const IncidentTimeline = ({ events }: { events: IncidentTimelineEvent[] }
   <Panel title="Incident Timeline" eyebrow="Cinematic but audit-useful">
     {events.length ? (
       <div className="relative space-y-4">
-        <div className="absolute left-[9px] top-3 h-[calc(100%-20px)] w-px bg-gradient-to-b from-sky-300 via-red-300 to-emerald-300" />
+        <div className="absolute left-[9px] top-3 h-[calc(100%-20px)] w-px bg-gradient-to-b from-sky-300 via-violet-300 to-emerald-300" />
         {events.map((event) => (
           <div key={event.id} className="relative flex gap-4">
             <div
               className={`z-10 mt-1 h-5 w-5 rounded-full border-4 border-slate-950 ${
                 event.severity === 'danger'
-                  ? 'bg-red-400'
+                  ? 'bg-rose-400'
                   : event.severity === 'warning'
                     ? 'bg-amber-300'
                     : event.severity === 'success'

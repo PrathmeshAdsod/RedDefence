@@ -2,12 +2,14 @@ import './index.css';
 
 import { StrictMode, useCallback, useEffect, useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { LockKeyhole, Shield } from 'lucide-react';
 import type {
   AuditLogEntry,
   ContentDecision,
   DashboardResponse,
   DuplicateCluster,
   IncidentTimelineEvent,
+  ModeratorAccess,
   PolicyConfig,
   RuleQuestion,
   ShadowPreview,
@@ -54,12 +56,20 @@ export const App = () => {
   });
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [accessDenied, setAccessDenied] = useState<ModeratorAccess | undefined>();
   const [selectedUser, setSelectedUser] = useState<UserRiskProfile | undefined>();
 
   const refresh = useCallback(async () => {
     setBusy(true);
     setError(null);
     try {
+      const access = await api.access();
+      if (!access.isModerator) {
+        setAccessDenied(access);
+        return;
+      }
+      setAccessDenied(undefined);
+
       const [dashboard, decisions, users, threads, clusters, questions, audit, timeline, policy] =
         await Promise.all([
           api.dashboard(),
@@ -89,7 +99,15 @@ export const App = () => {
         return users.find((user) => user.username === current.username) ?? users[0];
       });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load RedDefence');
+      const message = err instanceof Error ? err.message : 'Failed to load RedDefence';
+      if (message.includes('only to moderators')) {
+        setAccessDenied({
+          isModerator: false,
+          subredditName: 'this subreddit',
+          reason: 'not_subreddit_moderator',
+        });
+      }
+      setError(message);
     } finally {
       setBusy(false);
     }
@@ -211,6 +229,10 @@ export const App = () => {
     return <Settings />;
   }, [state, page, selectedUser, onAction, onShield, onRollbackAudit, savePolicy, run]);
 
+  if (accessDenied) {
+    return <AccessDenied access={accessDenied} />;
+  }
+
   return (
     <Layout
       page={page}
@@ -223,7 +245,7 @@ export const App = () => {
       busy={busy}
     >
       {error ? (
-        <div className="mb-4 rounded-lg border border-red-400/30 bg-red-500/15 px-4 py-3 text-sm text-red-100">
+        <div className="mb-4 rounded-lg border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">
           {error}
         </div>
       ) : null}
@@ -236,4 +258,24 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
   </StrictMode>
+);
+
+const AccessDenied = ({ access }: { access: ModeratorAccess }) => (
+  <div className="relative grid min-h-screen place-items-center overflow-hidden bg-[#050812] px-6 text-slate-100">
+    <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_0%,rgba(14,165,233,0.18),transparent_34%),radial-gradient(circle_at_80%_10%,rgba(99,102,241,0.16),transparent_32%),linear-gradient(180deg,rgba(8,13,28,0.94),rgba(2,6,23,0.99))]" />
+    <div className="relative max-w-md rounded-lg border border-white/10 bg-slate-950/70 p-6 text-center shadow-[0_18px_70px_rgba(0,0,0,0.36)] backdrop-blur">
+      <div className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-lg border border-sky-300/35 bg-sky-400/10">
+        <LockKeyhole className="h-7 w-7 text-sky-100" />
+      </div>
+      <h1 className="text-xl font-semibold">Moderator Access Required</h1>
+      <p className="mt-3 text-sm leading-6 text-slate-400">
+        RedDefence AI is visible only to moderators of r/{access.subredditName}. Dashboard data,
+        queues, policy controls, and actions are blocked for everyone else.
+      </p>
+      <div className="mt-5 inline-flex items-center gap-2 rounded-md border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-300">
+        <Shield className="h-4 w-4 text-sky-200" />
+        Protected Mod Tool
+      </div>
+    </div>
+  </div>
 );

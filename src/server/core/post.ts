@@ -10,7 +10,7 @@ export const createPost = async () => {
       appDisplayName: 'RedDefence AI',
     },
     textFallback: {
-      text: 'RedDefence AI is a Devvit-native moderation command center with risk feeds, duplicate swarm detection, policy controls, audit logs, and rollback.',
+      text: 'RedDefence AI is a moderator-only Devvit command center. Non-moderators cannot view dashboard data, queues, policy controls, or moderation actions.',
     },
   });
 };

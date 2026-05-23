@@ -44,7 +44,7 @@ export const PolicyLab = ({
                   onClick={() => set('mode', mode)}
                   className={`rounded-md border px-3 py-3 text-sm font-semibold transition ${
                     policy.mode === mode
-                      ? 'border-red-300/50 bg-red-500/15 text-red-50'
+                      ? 'border-sky-300/55 bg-sky-500/15 text-sky-50 shadow-[0_0_28px_rgba(14,165,233,0.12)]'
                       : 'border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]'
                   }`}
                 >
@@ -78,7 +78,7 @@ export const PolicyLab = ({
               type="checkbox"
               checked={policy.civilityReminderEnabled}
               onChange={(event) => set('civilityReminderEnabled', event.target.checked)}
-              className="h-5 w-5 accent-red-500"
+              className="h-5 w-5 accent-sky-500"
             />
           </label>
         </div>
@@ -133,7 +133,7 @@ const Slider = ({
       max={max}
       value={value}
       onChange={(event) => onChange(Number(event.target.value))}
-      className="w-full accent-red-500"
+      className="w-full accent-sky-500"
     />
   </label>
 );

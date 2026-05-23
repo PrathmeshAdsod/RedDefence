@@ -148,6 +148,8 @@ This creates a RedDefence custom post. Open the post and click:
 Open Defence Command Center
 ```
 
+The command center is moderator-only. Non-moderators may see that the custom post exists, but the splash screen does not show the open button and every `/api/*` dashboard/action route returns `403` unless the current viewer is a moderator of that subreddit.
+
 ## 8. Clear Stored Data
 
 Before real testing, or any time you want a clean run, open the app and click:

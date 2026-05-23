@@ -28,7 +28,7 @@ export const Badge = ({
       'inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.08em]',
       tone === 'good' && 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200',
       tone === 'warn' && 'border-amber-400/30 bg-amber-400/10 text-amber-200',
-      tone === 'danger' && 'border-red-400/40 bg-red-500/15 text-red-100',
+      tone === 'danger' && 'border-rose-300/35 bg-rose-500/10 text-rose-100',
       tone === 'info' && 'border-sky-400/30 bg-sky-400/10 text-sky-200',
       tone === 'ai' && 'border-violet-400/30 bg-violet-400/10 text-violet-100',
       tone === 'neutral' && 'border-white/10 bg-white/[0.06] text-slate-300'
@@ -58,7 +58,7 @@ export const Button = ({
     disabled={disabled}
     className={cn(
       'inline-flex min-h-9 items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm font-semibold transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50',
-      tone === 'danger' && 'border-red-400/30 bg-red-500/15 text-red-50 hover:bg-red-500/25',
+      tone === 'danger' && 'border-rose-300/35 bg-rose-500/10 text-rose-50 hover:bg-rose-500/20',
       tone === 'good' && 'border-emerald-400/30 bg-emerald-500/15 text-emerald-50 hover:bg-emerald-500/25',
       tone === 'ai' && 'border-violet-400/30 bg-violet-500/15 text-violet-50 hover:bg-violet-500/25',
       tone === 'neutral' && 'border-white/10 bg-white/[0.06] text-slate-100 hover:bg-white/[0.1]'
@@ -122,11 +122,11 @@ export const LoadingState = ({ label = 'Loading RedDefence' }: { label?: string 
 export const RiskMeter = ({ value }: { value: number }) => {
   const tone =
     value >= 90
-      ? 'from-red-500 to-rose-300'
+      ? 'from-fuchsia-400 to-rose-300'
       : value >= 75
-        ? 'from-orange-400 to-red-300'
+        ? 'from-amber-300 to-fuchsia-300'
         : value >= 50
-          ? 'from-amber-300 to-orange-300'
+          ? 'from-sky-300 to-amber-300'
           : 'from-emerald-300 to-sky-300';
   return (
     <div className="w-full">
@@ -163,7 +163,7 @@ export const Sparkline = ({ points }: { points: number[] }) => {
       <defs>
         <linearGradient id="spark" x1="0" x2="1">
           <stop stopColor="#38bdf8" />
-          <stop offset="1" stopColor="#fb7185" />
+          <stop offset="1" stopColor="#a78bfa" />
         </linearGradient>
       </defs>
     </svg>
@@ -187,7 +187,7 @@ export const threatBadge = (level: ThreatLevel) => {
 export const ThreatIcon = ({ level }: { level: ThreatLevel }) => {
   if (level === 'stable') return <ShieldCheck className="h-5 w-5 text-emerald-300" />;
   if (level === 'heated') return <Flame className="h-5 w-5 text-amber-300" />;
-  return <ShieldAlert className="h-5 w-5 text-red-300" />;
+  return <ShieldAlert className="h-5 w-5 text-rose-300" />;
 };
 
 export const KpiCard = ({
