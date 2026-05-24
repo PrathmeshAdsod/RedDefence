@@ -1,10 +1,24 @@
 import { context } from '@devvit/web/server';
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+type Scope = {
+  subredditId: string;
+  subredditName: string;
+};
+
+const scopeStorage = new AsyncLocalStorage<Scope>();
 
 export const getScope = () => {
-  const subredditId = context.subredditId ?? 'local-subreddit';
-  const subredditName = context.subredditName ?? 'current-subreddit';
+  const override = scopeStorage.getStore();
+  const subredditId = override?.subredditId ?? context.subredditId ?? 'local-subreddit';
+  const subredditName =
+    override?.subredditName ?? context.subredditName ?? 'current-subreddit';
 
   return { subredditId, subredditName };
+};
+
+export const runWithScope = <T>(scope: Scope, fn: () => Promise<T>) => {
+  return scopeStorage.run(scope, fn);
 };
 
 export const keys = {
@@ -14,6 +28,7 @@ export const keys = {
   demo: (subredditId: string) => `rd:${subredditId}:demo`,
   warnings: (subredditId: string) => `rd:${subredditId}:warnings`,
   feedback: (subredditId: string) => `rd:${subredditId}:feedback`,
+  aiConfig: (subredditId: string) => `rd:${subredditId}:ai_config`,
 
   decisions: (subredditId: string) => `rd:${subredditId}:decisions`,
   decisionsIndex: (subredditId: string) => `rd:${subredditId}:decisions:index`,

@@ -13,7 +13,6 @@ import {
   Settings,
   Shield,
   Siren,
-  Trash2,
   Users,
 } from 'lucide-react';
 import type { DashboardStats, ModerationMode } from '../../shared/types';
@@ -51,7 +50,6 @@ export const Layout = ({
   stats,
   mode,
   children,
-  onClearData,
   onShield,
   onRefresh,
   busy,
@@ -61,7 +59,6 @@ export const Layout = ({
   stats?: DashboardStats | undefined;
   mode?: ModerationMode | undefined;
   children: ReactNode;
-  onClearData: () => void;
   onShield: () => void;
   onRefresh: () => void;
   busy?: boolean | undefined;
@@ -137,10 +134,6 @@ export const Layout = ({
               <Button onClick={onRefresh} disabled={busy} title="Refresh dashboard">
                 <Gauge className="h-4 w-4" />
                 Refresh
-              </Button>
-              <Button onClick={onClearData} disabled={busy} title="Clear stored RedDefence data for this subreddit">
-                <Trash2 className="h-4 w-4" />
-                Clear Stored Data
               </Button>
               <Button onClick={onShield} disabled={busy} tone="ai" title="Activate Emergency Shield">
                 <Siren className="h-4 w-4" />

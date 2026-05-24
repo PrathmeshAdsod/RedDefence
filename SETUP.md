@@ -59,7 +59,7 @@ Important fields:
   "permissions": {
     "http": {
       "enable": true,
-      "domains": ["api.openai.com", "generativelanguage.googleapis.com"]
+      "domains": ["api.openai.com", "api.groq.com", "generativelanguage.googleapis.com"]
     },
     "redis": true,
     "reddit": {
@@ -72,7 +72,7 @@ Important fields:
 
 If `reddefence-ai` is already taken in your Devvit account, rename the app in `devvit.json` and `package.json`.
 
-## 4. Environment Variables
+## 4. Environment Variables And Devvit Settings
 
 Copy the example:
 
@@ -97,7 +97,37 @@ AI_MODEL=llama-3.1-8b-instant
 DEVVIT_SUBREDDIT=your_test_subreddit
 ```
 
-AI key is optional for live testing. If the configured provider key is blank, RedDefence uses the deterministic fallback scoring engine and does not crash. Local playtest loads `.env` through `dotenv`; deployed Devvit installs should configure equivalent secrets/environment according to the current Devvit hosting workflow.
+AI key is optional for live testing. If the configured provider key is blank, RedDefence uses the deterministic fallback scoring engine and does not crash.
+
+For local playtest, `.env` is loaded through `dotenv`.
+
+For deployed Reddit installs, set the key as a Devvit app setting:
+
+```powershell
+npx devvit settings set AI_PROVIDER
+npx devvit settings set AI_MODEL
+npx devvit settings set GROQ_API_KEY
+```
+
+Use:
+
+```txt
+AI_PROVIDER = groq
+AI_MODEL = llama-3.1-8b-instant
+GROQ_API_KEY = your Groq key
+```
+
+The Groq key is configured as a secret global app setting in `devvit.json`, so the frontend never sees it.
+
+If the Devvit settings CLI returns a settings RPC error, open the installed RedDefence post as a moderator, go to **Settings**, and save:
+
+```txt
+Provider: Groq
+Model: llama-3.1-8b-instant
+Groq API key: your Groq key
+```
+
+That fallback stores the key server-side in Devvit Redis for this subreddit install. The key is never returned to the browser and the UI only shows whether a key is present.
 
 ## 5. Run Locally / Playtest
 
@@ -150,25 +180,7 @@ Open Defence Command Center
 
 The command center is moderator-only. Non-moderators may see that the custom post exists, but the splash screen does not show the open button and every `/api/*` dashboard/action route returns `403` unless the current viewer is a moderator of that subreddit.
 
-## 8. Clear Stored Data
-
-Before real testing, or any time you want a clean run, open the app and click:
-
-```txt
-Clear Stored Data
-```
-
-This returns the app to a clean live-testing state and resets policy mode to **Assist**.
-
-The backend cleanup route is:
-
-```txt
-POST /api/admin/clear-data
-```
-
-This clears RedDefence Redis data for the current subreddit, including old queues, audit entries, duplicate clusters, profiles, thread summaries, emergency state, warning cooldowns, and policy state.
-
-## 9. Real Friends/Test-Account Scenario
+## 8. Real Friends/Test-Account Scenario
 
 Use a small subreddit you moderate. Keep the initial mode as **Assist**.
 
@@ -189,7 +201,7 @@ Then open RedDefence and check:
 - **Rule Questions**
 - **Audit Log**
 
-## 10. Test Live Comment Pipeline
+## 9. Test Live Comment Pipeline
 
 Live triggers are configured in `devvit.json`:
 
@@ -215,7 +227,7 @@ You people are idiots, leave this sub.
 
 Use a test subreddit and test accounts. Do not run harsh live tests in a real production community.
 
-## 11. Enable / Disable Autopilot
+## 10. Enable / Disable Autopilot
 
 Open **Policy Lab**.
 
@@ -236,11 +248,11 @@ Recommended recording path:
 3. Activate Emergency Shield.
 4. Show Audit Log and rollback.
 
-## 12. AI Provider Setup
+## 11. AI Provider Setup
 
-The AI classifier is server-side only. The frontend never sees API keys.
+The AI classifier and rule-question detector are server-side only. The frontend never sees API keys.
 
-Groq env, recommended for free-tier-friendly live tests:
+Groq local env, recommended for free-tier-friendly live tests:
 
 ```env
 AI_PROVIDER=groq
@@ -265,7 +277,7 @@ If the AI provider returns invalid JSON, times out, or is missing, RedDefence fa
 - duplicate hashes
 - policy thresholds
 
-## 13. Storage Model
+## 12. Storage Model
 
 RedDefence uses Devvit Redis. Keys are scoped by subreddit:
 
@@ -283,7 +295,7 @@ rd:<subredditId>:briefings
 
 The app stores excerpts, hashes, summaries, evidence, and action state. It does not store huge raw text forever.
 
-## 14. Real Testing Notes
+## 13. Real Testing Notes
 
 Real:
 
@@ -301,7 +313,7 @@ Real:
 
 When content IDs are real `t1_` comments or `t3_` posts and permissions are available, action code attempts Reddit remove/approve/reply APIs. Start in Assist Mode so you can confirm the queue before allowing stricter automation.
 
-## 15. Deploy / Publish
+## 14. Deploy / Publish
 
 Type-check and build:
 
@@ -328,7 +340,7 @@ Publish when ready:
 npx devvit publish
 ```
 
-## 16. Troubleshooting
+## 15. Troubleshooting
 
 ### Devvit says the app name is taken
 
@@ -379,11 +391,11 @@ npm run build
 
 Fix TypeScript errors first. Devvit upload should be done only after a clean build.
 
-## 17. Known Limitations
+## 16. Known Limitations
 
 - No automatic permanent bans by design.
 - Rule answers are general and should be customized per subreddit before production use.
-- The AI classifier supports Groq and OpenAI through server-side environment variables.
-- If old stored data is visible, click **Clear Stored Data** before real testing.
+- The AI classifier supports Groq and OpenAI through Devvit app settings, the moderator-only in-app AI config screen, or local server-side environment variables.
+- For a fully clean production-style run, install the app on a fresh test subreddit and use new live comments.
 - Live Reddit actions are attempted only when target IDs look like real Reddit thing IDs.
 - False-positive learning stores feedback and rollback state, but does not yet retrain a model.

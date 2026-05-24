@@ -46,6 +46,20 @@ export const processNewContent = async (input: NewContentInput) => {
 
   const afterAction = await applyAutomaticAction(decision);
 
+  console.log(
+    'RedDefence processed content',
+    JSON.stringify({
+      contentId: afterAction.contentId,
+      author: afterAction.author,
+      category: afterAction.category,
+      riskScore: afterAction.riskScore,
+      confidence: afterAction.confidence,
+      actionTaken: afterAction.actionTaken,
+      aiProvider,
+      ruleQuestion: ruleQuestion?.status,
+    })
+  );
+
   return {
     decision: afterAction,
     aiProvider,

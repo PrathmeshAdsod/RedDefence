@@ -1,9 +1,15 @@
-import { MessageCircleQuestion } from 'lucide-react';
+import { MessageCircleQuestion, Send } from 'lucide-react';
 import type { RuleQuestion } from '../../shared/types';
 import { Badge, Button, EmptyState, Panel } from '../components/ui';
 import { percent, timeAgo, titleCase } from '../lib/format';
 
-export const RuleQuestions = ({ questions }: { questions: RuleQuestion[] }) => (
+export const RuleQuestions = ({
+  questions,
+  onApprove,
+}: {
+  questions: RuleQuestion[];
+  onApprove: (question: RuleQuestion) => void;
+}) => (
   <Panel title="Rule Question Auto-Responder" eyebrow="Answer repeat moderator questions">
     <div className="space-y-3">
       {questions.length ? (
@@ -19,14 +25,23 @@ export const RuleQuestions = ({ questions }: { questions: RuleQuestion[] }) => (
                   </Badge>
                   <Badge tone="neutral">{percent(question.confidence)} confidence</Badge>
                 </div>
-                <p className="mt-1 text-xs text-slate-500">{timeAgo(question.createdAt)} · {titleCase(question.questionType)}</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  {timeAgo(question.createdAt)} - {titleCase(question.questionType)}
+                </p>
               </div>
-              <Button title="Send or approve answer">Approve Answer</Button>
+              <Button
+                onClick={() => onApprove(question)}
+                disabled={question.status === 'answered'}
+                title="Send or approve answer"
+              >
+                <Send className="h-4 w-4" />
+                Approve
+              </Button>
             </div>
             <blockquote className="mt-3 rounded-md border-l-2 border-sky-300/50 bg-black/20 px-4 py-3 text-sm text-slate-300">
               "{question.excerpt}"
             </blockquote>
-            <div className="mt-3 rounded-md border border-violet-400/20 bg-violet-500/10 p-3 text-sm leading-6 text-slate-300">
+            <div className="mt-3 whitespace-pre-line rounded-md border border-violet-400/20 bg-violet-500/10 p-3 text-sm leading-6 text-slate-300">
               {question.answer}
             </div>
           </div>
@@ -37,3 +52,4 @@ export const RuleQuestions = ({ questions }: { questions: RuleQuestion[] }) => (
     </div>
   </Panel>
 );
+

@@ -35,10 +35,12 @@ export const evaluateContent = async (
   const duplicate = await detectDuplicateSignal(input);
   const ai = await classifyWithAi(input, policy);
 
-  const duplicateBoost = duplicate.score >= 70 ? 18 : duplicate.score >= 45 ? 8 : 0;
+  const duplicateBoost = duplicate.score >= 70 ? 8 : duplicate.score >= 45 ? 4 : 0;
   const emergencyBoost = policy.mode === 'emergency' ? 6 : 0;
   const finalScore = clamp(
-    ai.decision.risk_score * 0.78 + duplicate.score * 0.22 + duplicateBoost + emergencyBoost
+    Math.max(ai.decision.risk_score, duplicate.score >= 45 ? duplicate.score : 0) +
+      duplicateBoost +
+      emergencyBoost
   );
   const actionTaken = decideAction(
     finalScore,
@@ -46,6 +48,10 @@ export const evaluateContent = async (
     ai.decision.recommended_action,
     duplicate.score
   );
+  const providerEvidence =
+    ai.provider === 'fallback'
+      ? 'Fallback deterministic classifier used'
+      : `${ai.provider.toUpperCase()} moderation classifier scored this at ${ai.decision.risk_score}/100`;
 
   const decision: ContentDecision = {
     id: makeId('decision'),
@@ -66,7 +72,7 @@ export const evaluateContent = async (
         : ai.decision.category,
     matchedRule: ai.decision.matched_rule,
     evidence: Array.from(
-      new Set([...ai.decision.evidence, ...duplicate.evidence].filter(Boolean))
+      new Set([providerEvidence, ...ai.decision.evidence, ...duplicate.evidence].filter(Boolean))
     ).slice(0, 6),
     recommendedAction: ai.decision.recommended_action,
     actionTaken,
@@ -74,6 +80,7 @@ export const evaluateContent = async (
     permalink: input.permalink,
     createdAt: input.createdAt ?? nowIso(),
     duplicateClusterId: duplicate.cluster?.id,
+    aiProvider: ai.provider,
     source: input.source ?? 'live',
   };
 

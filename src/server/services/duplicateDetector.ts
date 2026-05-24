@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { redis } from '@devvit/web/server';
+import { reddit, redis } from '@devvit/web/server';
 import type { DuplicateCluster, NewContentInput } from '../../shared/types';
 import { getScope, keys } from '../storage/keys';
 import {
@@ -10,6 +10,7 @@ import {
   nowIso,
   saveHashEntity,
 } from '../storage/redisRepository';
+import { addTimelineEvent, writeAuditLog } from './auditLogService';
 
 export const normalizeText = (text: string) => {
   return text
@@ -26,6 +27,14 @@ export const hashText = (text: string) => {
 
 export const extractLinks = (text: string) => {
   return Array.from(text.match(/https?:\/\/[^\s)]+/gi) ?? []);
+};
+
+const realThingId = (contentId?: string) => {
+  return Boolean(contentId && /^t[13]_[a-z0-9]+$/i.test(contentId));
+};
+
+const asThingId = (contentId: string) => {
+  return contentId as `t1_${string}` | `t3_${string}`;
 };
 
 const jaccard = (a: string, b: string) => {
@@ -61,15 +70,23 @@ export const detectDuplicateSignal = async (
       existingClusterId
     );
     if (cluster) {
+      const nextSize = cluster.contentIds.includes(input.contentId)
+        ? cluster.size
+        : cluster.size + 1;
       const next: DuplicateCluster = {
         ...cluster,
-        size: cluster.contentIds.includes(input.contentId)
-          ? cluster.size
-          : cluster.size + 1,
+        size: nextSize,
         users: Array.from(new Set([...cluster.users, input.author])).slice(0, 50),
         contentIds: Array.from(new Set([...cluster.contentIds, input.contentId])).slice(0, 100),
-        riskScore: clamp(cluster.riskScore + (cluster.size > 5 ? 3 : 7)),
-        status: cluster.status === 'ignored' ? 'reviewed' : cluster.status,
+        riskScore: clamp(
+          Math.max(
+            cluster.riskScore,
+            links.length > 0 ? 68 : 58,
+            nextSize >= 3 ? 76 : 0,
+            nextSize >= 5 ? 88 : 0
+          ) + (nextSize > 5 ? 3 : 0)
+        ),
+        status: nextSize >= 2 ? 'open' : cluster.status,
         updatedAt: nowIso(),
       };
       await saveHashEntity(
@@ -95,7 +112,7 @@ export const detectDuplicateSignal = async (
   const recentClusters = await listHashEntities<DuplicateCluster>(
     keys.clusters(subredditId),
     keys.clustersIndex(subredditId),
-    40
+    120
   );
   const nearMatch = recentClusters.find((cluster) => {
     const similarity = jaccard(cluster.normalizedText, normalizedText);
@@ -107,14 +124,26 @@ export const detectDuplicateSignal = async (
 
   if (nearMatch) {
     const similarity = jaccard(nearMatch.normalizedText, normalizedText);
+    const sharesLink =
+      links.length > 0 &&
+      extractLinks(nearMatch.sampleText).some((link) => links.includes(link));
+    const nextSize = nearMatch.contentIds.includes(input.contentId)
+      ? nearMatch.size
+      : nearMatch.size + 1;
     const next: DuplicateCluster = {
       ...nearMatch,
-      size: nearMatch.contentIds.includes(input.contentId)
-        ? nearMatch.size
-        : nearMatch.size + 1,
+      size: nextSize,
       users: Array.from(new Set([...nearMatch.users, input.author])).slice(0, 50),
       contentIds: Array.from(new Set([...nearMatch.contentIds, input.contentId])).slice(0, 100),
-      riskScore: clamp(nearMatch.riskScore + 5),
+      riskScore: clamp(
+        Math.max(
+          nearMatch.riskScore,
+          sharesLink ? 70 : 54,
+          nextSize >= 3 ? 74 : 0,
+          nextSize >= 5 ? 86 : 0
+        )
+      ),
+      status: nextSize >= 2 ? 'open' : nearMatch.status,
       updatedAt: nowIso(),
     };
     await saveHashEntity(
@@ -139,7 +168,7 @@ export const detectDuplicateSignal = async (
 
   const repeatedPhrase = /\b(\w+\s+\w+\s+\w+)\b(?:.*\b\1\b){1,}/i.test(normalizedText);
   const suspiciousRepeatedLink = links.length >= 2 && new Set(links).size < links.length;
-  const shouldCreateCluster = repeatedPhrase || suspiciousRepeatedLink;
+  const shouldCreateCluster = normalizedText.length >= 18;
   const clusterId = makeId('cluster');
   const cluster: DuplicateCluster | undefined = shouldCreateCluster
     ? {
@@ -151,8 +180,8 @@ export const detectDuplicateSignal = async (
         contentIds: [input.contentId],
         threadId: input.threadId,
         threadTitle: input.threadTitle,
-        riskScore: suspiciousRepeatedLink ? 64 : 48,
-        status: 'open',
+        riskScore: suspiciousRepeatedLink ? 64 : repeatedPhrase ? 48 : 0,
+        status: suspiciousRepeatedLink || repeatedPhrase ? 'open' : 'ignored',
         createdAt: nowIso(),
         updatedAt: nowIso(),
       }
@@ -172,9 +201,9 @@ export const detectDuplicateSignal = async (
   return {
     textHash,
     normalizedText,
-    cluster,
-    score: cluster?.riskScore ?? 0,
-    evidence: cluster
+    cluster: cluster && cluster.status !== 'ignored' ? cluster : undefined,
+    score: cluster && cluster.status !== 'ignored' ? cluster.riskScore : 0,
+    evidence: cluster && cluster.status !== 'ignored'
       ? ['Repeated phrase or link pattern detected']
       : ['No duplicate swarm signal found'],
   };
@@ -182,9 +211,106 @@ export const detectDuplicateSignal = async (
 
 export const listDuplicateClusters = async (limit = 60) => {
   const { subredditId } = getScope();
-  return listHashEntities<DuplicateCluster>(
+  const clusters = await listHashEntities<DuplicateCluster>(
     keys.clusters(subredditId),
     keys.clustersIndex(subredditId),
-    limit
+    Math.max(limit * 3, 120)
   );
+  return clusters
+    .filter((cluster) => cluster.size >= 2 || cluster.riskScore >= 60)
+    .slice(0, limit);
+};
+
+export const getDuplicateCluster = async (id: string) => {
+  const { subredditId } = getScope();
+  return getHashEntity<DuplicateCluster>(keys.clusters(subredditId), id);
+};
+
+const saveDuplicateCluster = async (cluster: DuplicateCluster) => {
+  const { subredditId } = getScope();
+  await saveHashEntity(
+    keys.clusters(subredditId),
+    keys.clustersIndex(subredditId),
+    cluster.id,
+    cluster,
+    cluster.riskScore
+  );
+  return cluster;
+};
+
+export const reviewDuplicateCluster = async (id: string) => {
+  const cluster = await getDuplicateCluster(id);
+  if (!cluster) throw new Error('Duplicate cluster not found');
+
+  const next = await saveDuplicateCluster({
+    ...cluster,
+    status: 'reviewed',
+    updatedAt: nowIso(),
+  });
+
+  await writeAuditLog({
+    actionType: 'duplicate_cluster_reviewed',
+    actor: 'moderator',
+    contentId: cluster.id,
+    riskScore: cluster.riskScore,
+    confidence: 0.86,
+    category: 'duplicate_swarm',
+    matchedRule: 'Rule 4: No Spam or Duplicate Posts',
+    evidence: [
+      `${cluster.size} similar items`,
+      `${cluster.users.length} users involved`,
+      `Sample: ${cluster.sampleText.slice(0, 140)}`,
+    ],
+    status: 'active',
+    source: 'live',
+  });
+
+  return next;
+};
+
+export const removeDuplicateCluster = async (id: string) => {
+  const cluster = await getDuplicateCluster(id);
+  if (!cluster) throw new Error('Duplicate cluster not found');
+
+  const errors: string[] = [];
+  for (const contentId of cluster.contentIds) {
+    if (!realThingId(contentId)) continue;
+    try {
+      await reddit.remove(asThingId(contentId), true);
+    } catch (error) {
+      errors.push(`${contentId}: ${error instanceof Error ? error.message : 'remove failed'}`);
+    }
+  }
+
+  const next = await saveDuplicateCluster({
+    ...cluster,
+    status: errors.length === cluster.contentIds.length ? 'reviewed' : 'removed',
+    updatedAt: nowIso(),
+  });
+
+  await writeAuditLog({
+    actionType: errors.length ? 'duplicate_cluster_remove_partial' : 'duplicate_cluster_removed',
+    actor: 'moderator',
+    contentId: cluster.id,
+    riskScore: cluster.riskScore,
+    confidence: 0.9,
+    category: 'duplicate_swarm',
+    matchedRule: 'Rule 4: No Spam or Duplicate Posts',
+    evidence: [
+      `${cluster.size} similar items`,
+      `${cluster.users.length} users involved`,
+      `Sample: ${cluster.sampleText.slice(0, 140)}`,
+      ...errors.slice(0, 3),
+    ],
+    status: 'active',
+    source: 'live',
+  });
+  await addTimelineEvent({
+    title: errors.length ? 'Duplicate cluster reviewed' : 'Duplicate cluster removed',
+    detail: `${cluster.id}: ${cluster.size} repeated items from ${cluster.users.length} users`,
+    severity: errors.length ? 'warning' : 'success',
+    source: 'system',
+  });
+
+  return next;
 };

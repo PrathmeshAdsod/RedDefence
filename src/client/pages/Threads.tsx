@@ -7,9 +7,13 @@ import { titleCase } from '../lib/format';
 export const Threads = ({
   threads,
   onShield,
+  onReminder,
+  onReviewThread,
 }: {
   threads: ThreadRisk[];
   onShield: () => void;
+  onReminder: (thread: ThreadRisk) => void;
+  onReviewThread: (thread: ThreadRisk) => void;
 }) => (
   <Panel title="Thread War Room" eyebrow="Risk by discussion">
     {threads.length ? (
@@ -38,9 +42,9 @@ export const Threads = ({
               <Metric icon={<ShieldAlert />} label="New spike" value={thread.newUserSpike} />
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
-              <Button title="Drop civility reminder">Drop Reminder</Button>
-              <Button title="Review thread">Review Thread</Button>
-              <Button onClick={onShield} tone="danger" title="Activate Emergency Shield">
+              <Button onClick={() => onReminder(thread)} title="Drop civility reminder">Drop Reminder</Button>
+              <Button onClick={() => onReviewThread(thread)} title="Review thread">Review Thread</Button>
+              <Button onClick={onShield} tone="ai" title="Activate Emergency Shield">
                 Activate Shield
               </Button>
             </div>

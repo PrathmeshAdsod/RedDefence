@@ -82,7 +82,7 @@ Backend:
 - Devvit Web server routes with Hono
 - Devvit Redis storage
 - Devvit triggers for new posts and comments
-- Server-side AI fetch only, with Groq/OpenAI support
+- Server-side AI fetch only, with Groq/OpenAI support through Devvit settings or the moderator-only Settings screen
 - Deterministic fallback risk engine
 
 Core services:
@@ -97,7 +97,6 @@ Core services:
 - `auditLogService.ts`
 - `briefingService.ts`
 - `policyService.ts`
-- `adminService.ts`
 
 ## Live Test Flow
 

@@ -5,6 +5,7 @@ import { jsonGet, jsonSet, nowIso } from '../storage/redisRepository';
 import { writeAuditLog, addTimelineEvent } from './auditLogService';
 import { getDecision, updateDecision } from './decisionService';
 import { getPolicy } from './policyService';
+import { recordUserAction } from './userRiskService';
 
 const realThingId = (contentId?: string) => {
   return Boolean(contentId && /^t[13]_[a-z0-9]+$/i.test(contentId));
@@ -60,14 +61,21 @@ export const performAction = async (
   const errors: string[] = [];
 
   if (requestedAction === 'remove') {
-    actionTaken = 'removed';
-    status = 'active';
     if (realThingId(decision.contentId)) {
       try {
         await reddit.remove(asThingId(decision.contentId), decision.category.includes('spam'));
+        actionTaken = 'removed';
+        status = 'active';
       } catch (error) {
         errors.push(error instanceof Error ? error.message : 'Reddit remove failed');
       }
+    } else {
+      errors.push('Content ID is not a live Reddit thing ID');
+    }
+    if (errors.length) {
+      actionType = 'remove_failed';
+      actionTaken = 'remove_failed';
+      status = 'review';
     }
   }
 
@@ -77,9 +85,6 @@ export const performAction = async (
       actionType = 'warn_skipped_cooldown';
       actionTaken = 'warning_cooldown_skipped';
     } else {
-      actionTaken = 'warned';
-      status = 'active';
-      await rememberWarning(decision);
       if (realThingId(decision.contentId)) {
         try {
           await reddit.submitComment({
@@ -88,22 +93,39 @@ export const performAction = async (
               replyText ??
               'Please keep the discussion civil. Your recent comment was flagged because it may contain a personal attack. You are welcome to disagree strongly, but avoid insulting other users directly.',
           });
+          actionTaken = 'warned';
+          status = 'active';
+          await rememberWarning(decision);
         } catch (error) {
           errors.push(error instanceof Error ? error.message : 'Reddit warning reply failed');
         }
+      } else {
+        errors.push('Content ID is not a live Reddit thing ID');
+      }
+      if (errors.length) {
+        actionType = 'warn_failed';
+        actionTaken = 'warn_failed';
+        status = 'review';
       }
     }
   }
 
   if (requestedAction === 'reply') {
-    actionTaken = 'answered';
-    status = 'active';
     if (realThingId(decision.contentId) && replyText) {
       try {
-          await reddit.submitComment({ id: asThingId(decision.contentId), text: replyText });
+        await reddit.submitComment({ id: asThingId(decision.contentId), text: replyText });
+        actionTaken = 'answered';
+        status = 'active';
       } catch (error) {
         errors.push(error instanceof Error ? error.message : 'Reddit reply failed');
       }
+    } else {
+      errors.push('Reply requires a live Reddit thing ID and reply text');
+    }
+    if (errors.length) {
+      actionType = 'reply_failed';
+      actionTaken = 'reply_failed';
+      status = 'review';
     }
   }
 
@@ -139,6 +161,16 @@ export const performAction = async (
     status: status === 'rolled_back' ? 'rolled_back' : 'active',
     source: decision.source,
   });
+
+  if (actionTaken === 'warned') {
+    await recordUserAction(next, 'warn');
+  }
+  if (actionTaken === 'removed') {
+    await recordUserAction(next, 'remove');
+  }
+  if (requestedAction === 'mark_safe' || requestedAction === 'false_positive') {
+    await recordUserAction(next, requestedAction);
+  }
 
   return next;
 };
@@ -179,6 +211,7 @@ export const rollbackDecision = async (
     rollbackReason: reason,
     source: decision.source,
   });
+  await recordUserAction(next, 'rollback');
 
   await addTimelineEvent({
     title: 'Rollback recorded',
@@ -194,13 +227,20 @@ export const applyAutomaticAction = async (decision: ContentDecision) => {
   const policy = await getPolicy();
   const allowAutoRemove =
     (policy.mode === 'autopilot' || policy.mode === 'emergency') &&
+    decision.category !== 'rule_question' &&
     decision.riskScore >= policy.toxicityAutoRemoveThreshold &&
     decision.confidence >= 0.88;
+  const allowAutoRemoveDuplicate =
+    (policy.mode === 'autopilot' || policy.mode === 'emergency') &&
+    Boolean(decision.duplicateClusterId) &&
+    decision.riskScore >= policy.duplicateAutoRemoveThreshold &&
+    decision.confidence >= 0.82;
   const allowWarn =
     (policy.mode === 'warn' || policy.mode === 'autopilot' || policy.mode === 'emergency') &&
+    decision.category !== 'rule_question' &&
     decision.riskScore >= policy.warningThreshold;
 
-  if (allowAutoRemove) {
+  if (allowAutoRemove || allowAutoRemoveDuplicate) {
     return performAction(decision.id, 'remove', 'ai');
   }
 

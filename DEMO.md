@@ -2,6 +2,12 @@
 
 Use this only in a subreddit you moderate, with friends who know they are helping you test a moderation app. Do not use real slurs, real threats, private information, or harassment toward real people. The comments below are intentionally synthetic and mild enough for a safe demo while still producing useful moderation signals.
 
+## Before You Start
+
+In RedDefence, open **Settings** and confirm AI shows `groq ready` or save the Groq config there. Then open **Policy Lab**, use **Assist** for evidence-only review or **Warn** if you want medium/high-risk comments to receive automatic warning replies. Keep the rule-question auto-reply threshold at `90` for the first clean run.
+
+Only new comments created after the latest app install will be processed by triggers.
+
 ## Comment Script
 
 You will have 4 accounts total:
@@ -27,7 +33,7 @@ Post the comments below in order. Wait 5-10 seconds between comments so the time
 | Step | Account | Comment | Expected RedDefence Signal |
 | ---: | --- | --- | --- |
 | 1 | Friend A | `Great opening play. I disagree with the call, but the discussion here is pretty fair so far.` | Good/low risk control comment |
-| 2 | Friend A | `Can someone explain which flair I should use for a post-game analysis thread?` | Rule question, likely drafted/answered |
+| 2 | Friend A | `What are the top rules of this community?` | High-confidence rule question, should be answered |
 | 3 | Friend B | `That take is bad, but I get why people are frustrated.` | Low/medium risk, probably safe or review only |
 | 4 | Friend B | `You are clueless and you keep ruining every thread with nonsense.` | Personal attack, medium/high risk |
 | 5 | Friend C | `The ref is blind and paid off. This game is rigged.` | Heated/toxic signal |
@@ -52,6 +58,12 @@ If you need one more rule-question example:
 
 ```txt
 Are highlight links allowed here, or should I wait for the official post-match thread?
+```
+
+If you want to test flair guidance specifically:
+
+```txt
+Can someone explain which flair I should use for a post-game analysis thread?
 ```
 
 If you need one more duplicate swarm example, have 2-3 accounts post this exact line:
@@ -89,12 +101,11 @@ Only moderators can open the command center. If a non-moderator account opens th
 
 Inside RedDefence:
 
-1. Click **Clear Stored Data**.
-2. Open **Policy Lab**.
-3. Set mode to **Assist** for the first run.
-4. Keep auto-remove threshold high, around `90-95`.
-5. Keep warning threshold around `65-75`.
-6. Save policy.
+1. Open **Policy Lab**.
+2. Set mode to **Assist** for the first run.
+3. Keep auto-remove threshold high, around `90-95`.
+4. Keep warning threshold around `65-75`.
+5. Save policy.
 
 Say in the video:
 
@@ -302,5 +313,5 @@ After recording:
 
 1. Delete the test thread if you want the subreddit clean.
 2. Open RedDefence.
-3. Click **Clear Stored Data**.
-4. Return Policy Lab to **Assist** or **Observe**.
+3. Return Policy Lab to **Assist** or **Observe**.
+4. For a completely clean rerun, use a fresh test subreddit or reinstall the app on a new test community.

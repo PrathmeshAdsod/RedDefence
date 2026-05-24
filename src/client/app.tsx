@@ -13,6 +13,7 @@ import type {
   PolicyConfig,
   RuleQuestion,
   ShadowPreview,
+  ThreadQueueGroup,
   ThreadRisk,
   UserRiskProfile,
 } from '../shared/types';
@@ -33,6 +34,7 @@ import { Settings } from './pages/Settings';
 type AppState = {
   dashboard?: DashboardResponse;
   decisions: ContentDecision[];
+  threadQueue: ThreadQueueGroup[];
   users: UserRiskProfile[];
   threads: ThreadRisk[];
   clusters: DuplicateCluster[];
@@ -47,6 +49,7 @@ export const App = () => {
   const [page, setPage] = useState<PageKey>('overview');
   const [state, setState] = useState<AppState>({
     decisions: [],
+    threadQueue: [],
     users: [],
     threads: [],
     clusters: [],
@@ -70,10 +73,22 @@ export const App = () => {
       }
       setAccessDenied(undefined);
 
-      const [dashboard, decisions, users, threads, clusters, questions, audit, timeline, policy] =
+      const [
+        dashboard,
+        decisions,
+        threadQueue,
+        users,
+        threads,
+        clusters,
+        questions,
+        audit,
+        timeline,
+        policy,
+      ] =
         await Promise.all([
           api.dashboard(),
           api.liveFeed(),
+          api.threadQueue(),
           api.riskyUsers(),
           api.threads(),
           api.duplicateSwarms(),
@@ -85,6 +100,7 @@ export const App = () => {
       setState({
         dashboard,
         decisions,
+        threadQueue,
         users,
         threads,
         clusters,
@@ -133,7 +149,6 @@ export const App = () => {
     [refresh]
   );
 
-  const onClearData = useCallback(() => run(() => api.clearData()), [run]);
   const onShield = useCallback(
     () => run(() => api.activateShield(state.policy?.emergencyShieldDurationMinutes ?? 30)),
     [run, state.policy]
@@ -166,7 +181,7 @@ export const App = () => {
     (entry: AuditLogEntry) =>
       run(() =>
         api.action('rollback', {
-          decisionId: entry.contentId,
+          contentId: entry.contentId,
           reason: 'Rollback requested from audit log',
         })
       ),
@@ -189,18 +204,30 @@ export const App = () => {
           dashboard={{
             ...state.dashboard,
             liveFeed: state.decisions.slice(0, 8),
+            threadQueue: state.threadQueue.slice(0, 8),
             riskyUsers: state.users.slice(0, 8),
             threads: state.threads.slice(0, 8),
             duplicateClusters: state.clusters.slice(0, 8),
             timeline: state.timeline.slice(0, 8),
           }}
-          onAction={onAction}
           onNavigate={(next) => setPage(next as PageKey)}
         />
       );
     }
 
-    if (page === 'live') return <LiveQueue decisions={state.decisions} onAction={onAction} />;
+    if (page === 'live') {
+      return (
+        <LiveQueue
+          groups={state.threadQueue}
+          decisions={state.decisions}
+          onAction={onAction}
+          onOpenThread={(threadId) => {
+            const thread = state.threads.find((item) => item.threadId === threadId);
+            if (thread) setPage('threads');
+          }}
+        />
+      );
+    }
     if (page === 'users') {
       return (
         <RiskyUsers
@@ -211,9 +238,33 @@ export const App = () => {
         />
       );
     }
-    if (page === 'threads') return <Threads threads={state.threads} onShield={onShield} />;
-    if (page === 'duplicates') return <DuplicateSwarms clusters={state.clusters} />;
-    if (page === 'questions') return <RuleQuestions questions={state.questions} />;
+    if (page === 'threads') {
+      return (
+        <Threads
+          threads={state.threads}
+          onShield={onShield}
+          onReminder={(thread) => run(() => api.dropReminder(thread.threadId))}
+          onReviewThread={() => setPage('live')}
+        />
+      );
+    }
+    if (page === 'duplicates') {
+      return (
+        <DuplicateSwarms
+          clusters={state.clusters}
+          onReview={(cluster) => run(() => api.reviewCluster(cluster.id))}
+          onRemove={(cluster) => run(() => api.removeCluster(cluster.id))}
+        />
+      );
+    }
+    if (page === 'questions') {
+      return (
+        <RuleQuestions
+          questions={state.questions}
+          onApprove={(question) => run(() => api.approveRuleQuestion(question.id))}
+        />
+      );
+    }
     if (page === 'policy') {
       return (
         <PolicyLab
@@ -239,7 +290,6 @@ export const App = () => {
       setPage={setPage}
       stats={state.dashboard?.stats}
       mode={state.policy?.mode ?? state.dashboard?.policy.mode}
-      onClearData={onClearData}
       onShield={onShield}
       onRefresh={refresh}
       busy={busy}

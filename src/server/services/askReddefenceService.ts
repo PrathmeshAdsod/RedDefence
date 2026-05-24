@@ -2,8 +2,28 @@ import type { AskRedDefenceResponse } from '../../shared/types';
 import { getAuditLog } from './auditLogService';
 import { getBriefing } from './briefingService';
 import { listDuplicateClusters } from './duplicateDetector';
+import { generateJsonWithAi } from './llmService';
 import { listThreads } from './threadRiskService';
 import { listRiskyUsers } from './userRiskService';
+
+type AiAskAnswer = {
+  answer?: string;
+  citedSignals?: string[];
+  recommendedAction?: string;
+};
+
+const validateAiAskAnswer = (value: unknown): AskRedDefenceResponse | undefined => {
+  if (!value || typeof value !== 'object') return undefined;
+  const candidate = value as AiAskAnswer;
+  if (!candidate.answer || !Array.isArray(candidate.citedSignals)) return undefined;
+  return {
+    answer: String(candidate.answer).slice(0, 900),
+    citedSignals: candidate.citedSignals.map(String).slice(0, 6),
+    recommendedAction: candidate.recommendedAction
+      ? String(candidate.recommendedAction).slice(0, 180)
+      : undefined,
+  };
+};
 
 export const answerAskRedDefence = async (
   question: string
@@ -16,6 +36,21 @@ export const answerAskRedDefence = async (
     listThreads(8),
     getAuditLog(100),
   ]);
+
+  const ai = await generateJsonWithAi<AiAskAnswer>({
+    system:
+      'You are Ask RedDefence, a concise moderator assistant. Answer only from the supplied subreddit moderation signals. Return JSON with answer, citedSignals, recommendedAction. Be specific, do not invent events, do not recommend permanent bans.',
+    user: {
+      question,
+      briefing,
+      topUsers: users.slice(0, 6),
+      duplicateClusters: clusters.slice(0, 6),
+      threads: threads.slice(0, 6),
+      recentAudit: audit.slice(0, 12),
+    },
+  });
+  const aiAnswer = validateAiAskAnswer(ai.value);
+  if (aiAnswer) return aiAnswer;
 
   if (normalized.includes('threat') || normalized.includes('high')) {
     const topThread = threads[0];

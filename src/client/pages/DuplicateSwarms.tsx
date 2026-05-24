@@ -3,7 +3,15 @@ import type { DuplicateCluster } from '../../shared/types';
 import { Badge, Button, EmptyState, Panel, RiskMeter } from '../components/ui';
 import { titleCase } from '../lib/format';
 
-export const DuplicateSwarms = ({ clusters }: { clusters: DuplicateCluster[] }) => (
+export const DuplicateSwarms = ({
+  clusters,
+  onReview,
+  onRemove,
+}: {
+  clusters: DuplicateCluster[];
+  onReview: (cluster: DuplicateCluster) => void;
+  onRemove: (cluster: DuplicateCluster) => void;
+}) => (
   <Panel title="Duplicate Swarms" eyebrow="Repeated text, links, copypasta">
     {clusters.length ? (
       <div className="overflow-hidden rounded-lg border border-white/10">
@@ -27,7 +35,7 @@ export const DuplicateSwarms = ({ clusters }: { clusters: DuplicateCluster[] }) 
               <p className="mt-1 truncate text-sm text-slate-400">"{cluster.sampleText}"</p>
               <div className="mt-2 flex items-center gap-2 text-xs text-slate-500">
                 <Users className="h-3.5 w-3.5" />
-                {cluster.users.length} users · {cluster.threadTitle ?? 'unknown thread'}
+                {cluster.users.length} users - {cluster.threadTitle ?? 'unknown thread'}
               </div>
             </div>
             <div className="font-semibold text-slate-100">{cluster.size}</div>
@@ -36,8 +44,10 @@ export const DuplicateSwarms = ({ clusters }: { clusters: DuplicateCluster[] }) 
               {titleCase(cluster.status)}
             </Badge>
             <div className="flex flex-wrap gap-2">
-              <Button title="Review cluster">Review</Button>
-              <Button tone="danger" title="Remove cluster">
+              <Button onClick={() => onReview(cluster)} title="Review cluster">
+                Review
+              </Button>
+              <Button onClick={() => onRemove(cluster)} tone="danger" title="Remove cluster">
                 <ShieldX className="h-4 w-4" />
               </Button>
             </div>
@@ -49,3 +59,4 @@ export const DuplicateSwarms = ({ clusters }: { clusters: DuplicateCluster[] }) 
     )}
   </Panel>
 );
+

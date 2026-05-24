@@ -6,12 +6,14 @@ import { Badge, Button, RiskMeter, TimeBadge } from './ui';
 export const RiskFeedCard = ({
   decision,
   onAction,
+  compact = false,
 }: {
   decision: ContentDecision;
   onAction: (
     decision: ContentDecision,
     action: 'remove' | 'warn' | 'mark-safe' | 'mark-false-positive' | 'rollback' | 'reply'
   ) => void;
+  compact?: boolean;
 }) => {
   const tone =
     decision.riskScore >= 90
@@ -24,7 +26,7 @@ export const RiskFeedCard = ({
 
   return (
     <article className="rounded-lg border border-white/10 bg-white/[0.045] p-4">
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
+      <div className={`flex flex-col gap-4 ${compact ? '' : 'xl:flex-row xl:items-start xl:justify-between'}`}>
         <div className="min-w-0 flex-1">
           <div className="mb-3 flex flex-wrap items-center gap-2">
             <Badge tone={tone}>{decision.riskScore >= 90 ? 'High-Risk' : titleCase(decision.category)}</Badge>
@@ -38,7 +40,7 @@ export const RiskFeedCard = ({
           <blockquote className="mt-3 rounded-md border-l-2 border-sky-300/55 bg-sky-950/20 px-4 py-3 text-sm leading-6 text-slate-200">
             "{decision.excerpt}"
           </blockquote>
-          <div className="mt-4 grid gap-3 md:grid-cols-[1fr_220px]">
+          <div className={`mt-4 grid gap-3 ${compact ? 'md:grid-cols-[1fr_160px]' : 'md:grid-cols-[1fr_220px]'}`}>
             <div>
               <div className="mb-2 flex flex-wrap gap-2">
                 <Badge tone="info">Confidence {percent(decision.confidence)}</Badge>
@@ -58,7 +60,7 @@ export const RiskFeedCard = ({
           </div>
         </div>
 
-        <div className="grid min-w-[220px] grid-cols-2 gap-2 xl:grid-cols-1">
+        <div className={`grid gap-2 ${compact ? 'grid-cols-2 md:grid-cols-4' : 'min-w-[220px] grid-cols-2 xl:grid-cols-1'}`}>
           <Button onClick={() => onAction(decision, 'remove')} tone="danger" title="Remove content">
             <ShieldX className="h-4 w-4" />
             Remove

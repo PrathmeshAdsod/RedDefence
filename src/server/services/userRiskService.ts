@@ -23,6 +23,65 @@ const buildRecommendation = (profile: UserRiskProfile) => {
   return 'No action needed';
 };
 
+const scoreFromSignals = ({
+  toxicFlags,
+  duplicateFlags,
+  warnings,
+  ignoredWarnings,
+  removals,
+  approvedSignals,
+  trusted,
+}: Pick<
+  UserRiskProfile,
+  | 'toxicFlags'
+  | 'duplicateFlags'
+  | 'warnings'
+  | 'ignoredWarnings'
+  | 'removals'
+  | 'approvedSignals'
+  | 'trusted'
+>) => {
+  const positiveDiscount = Math.min(20, approvedSignals * 2);
+  const trustedDiscount = trusted ? 50 : 0;
+  return clamp(
+    toxicFlags * 25 +
+      duplicateFlags * 20 +
+      Math.max(0, warnings - 1) * 12 +
+      ignoredWarnings * 15 +
+      removals * 10 -
+      positiveDiscount -
+      trustedDiscount
+  );
+};
+
+const topReasonsFromSignals = (profile: UserRiskProfile) => {
+  return [
+    profile.toxicFlags ? `${profile.toxicFlags} toxic or aggressive flags` : undefined,
+    profile.duplicateFlags
+      ? `${profile.duplicateFlags} duplicate/spam behavior signals`
+      : undefined,
+    profile.warnings ? `${profile.warnings} warnings sent` : undefined,
+    profile.removals ? `${profile.removals} removals tied to evidence` : undefined,
+    profile.ignoredWarnings
+      ? `${profile.ignoredWarnings} possible ignored warnings`
+      : undefined,
+  ].filter((reason): reason is string => Boolean(reason));
+};
+
+const finalizeProfile = (profile: UserRiskProfile): UserRiskProfile => {
+  const riskScore = scoreFromSignals(profile);
+  const next: UserRiskProfile = {
+    ...profile,
+    riskScore,
+    riskLevel: riskLevel(riskScore),
+    topReasons: topReasonsFromSignals(profile),
+    updatedAt: nowIso(),
+  };
+  next.topReasons = next.topReasons.length ? next.topReasons : ['No sustained risky pattern'];
+  next.recommendation = buildRecommendation(next);
+  return next;
+};
+
 export const getUserProfile = async (username: string) => {
   const { subredditId } = getScope();
   return getHashEntity<UserRiskProfile>(keys.users(subredditId), username.toLowerCase());
@@ -73,48 +132,62 @@ export const updateUserRisk = async (decision: ContentDecision) => {
       ? nextBase.ignoredWarnings + Math.max(0, warning ? 0 : 1)
       : nextBase.ignoredWarnings;
 
-  const positiveDiscount = Math.min(20, nextBase.approvedSignals * 2);
-  const trustedDiscount = nextBase.trusted ? 50 : 0;
-  const rawScore =
-    toxicFlags * 25 +
-    duplicateFlags * 20 +
-    Math.max(0, warnings - 1) * 12 +
-    ignoredWarnings * 15 +
-    removals * 10 -
-    positiveDiscount -
-    trustedDiscount;
-
-  const topReasons = [
-    toxicFlags ? `${toxicFlags} toxic or aggressive flags` : undefined,
-    duplicateFlags ? `${duplicateFlags} duplicate/spam behavior signals` : undefined,
-    warnings ? `${warnings} warnings sent` : undefined,
-    removals ? `${removals} removals tied to evidence` : undefined,
-    ignoredWarnings ? `${ignoredWarnings} possible ignored warnings` : undefined,
-  ].filter((reason): reason is string => Boolean(reason));
-
-  const next: UserRiskProfile = {
+  const next = finalizeProfile({
     ...nextBase,
     toxicFlags,
     duplicateFlags,
     warnings,
     removals,
     ignoredWarnings,
-    riskScore: clamp(rawScore),
-    riskLevel: riskLevel(clamp(rawScore)),
-    topReasons: topReasons.length ? topReasons : ['No sustained risky pattern'],
     positiveSignals: nextBase.trusted
       ? ['Moderator trusted mark', ...nextBase.positiveSignals.filter((signal) => signal !== 'Moderator trusted mark')]
       : nextBase.positiveSignals,
-    updatedAt: nowIso(),
     lastActionAt: decision.createdAt,
-    recommendation: '',
-  };
-  next.recommendation = buildRecommendation(next);
+  });
 
   await saveHashEntity(
     keys.users(subredditId),
     keys.usersIndex(subredditId),
     usernameKey,
+    next,
+    next.riskScore
+  );
+  return next;
+};
+
+export const recordUserAction = async (
+  decision: ContentDecision,
+  action: 'warn' | 'remove' | 'mark_safe' | 'false_positive' | 'rollback'
+) => {
+  const { subredditId } = getScope();
+  const existing = await getUserProfile(decision.author);
+  const base =
+    existing ??
+    (await updateUserRisk({
+      ...decision,
+      actionTaken: 'review_queue',
+      status: 'review',
+    }));
+
+  const next = finalizeProfile({
+    ...base,
+    warnings: base.warnings + (action === 'warn' ? 1 : 0),
+    removals: base.removals + (action === 'remove' ? 1 : 0),
+    approvedSignals:
+      action === 'mark_safe' || action === 'false_positive' || action === 'rollback'
+        ? base.approvedSignals + 2
+        : base.approvedSignals,
+    positiveSignals:
+      action === 'mark_safe' || action === 'false_positive' || action === 'rollback'
+        ? Array.from(new Set(['Moderator corrected the signal', ...base.positiveSignals]))
+        : base.positiveSignals,
+    lastActionAt: nowIso(),
+  });
+
+  await saveHashEntity(
+    keys.users(subredditId),
+    keys.usersIndex(subredditId),
+    decision.author.toLowerCase(),
     next,
     next.riskScore
   );

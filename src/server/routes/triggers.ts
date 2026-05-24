@@ -9,7 +9,7 @@ import { createPost } from '../core/post';
 import { addTimelineEvent } from '../services/auditLogService';
 import { processNewContent } from '../services/moderationPipeline';
 import { getPolicy } from '../services/policyService';
-import { getScope } from '../storage/keys';
+import { getScope, runWithScope } from '../storage/keys';
 
 export const triggers = new Hono();
 
@@ -58,21 +58,28 @@ triggers.post('/on-comment-create', async (c) => {
     const post = input.post;
     if (!comment?.body) return c.json<TriggerResponse>({}, 200);
 
-    await processNewContent({
-      contentId: withPrefix('t1', comment.id),
-      contentType: 'comment',
-      author: input.author?.name ?? comment.author ?? 'unknown',
-      subredditId: input.subreddit?.id ?? scope.subredditId,
-      subredditName: input.subreddit?.name ?? scope.subredditName,
-      threadId: post?.id ? withPrefix('t3', post.id) : withPrefix('t3', comment.postId),
-      threadTitle: post?.title ?? 'Live Reddit thread',
-      text: comment.body,
-      permalink: comment.permalink,
-      createdAt: comment.createdAt
-        ? new Date(comment.createdAt * 1000).toISOString()
-        : undefined,
-      source: 'live',
-    });
+    await runWithScope(
+      {
+        subredditId: input.subreddit?.id ?? scope.subredditId,
+        subredditName: input.subreddit?.name ?? scope.subredditName,
+      },
+      () =>
+        processNewContent({
+          contentId: withPrefix('t1', comment.id),
+          contentType: 'comment',
+          author: input.author?.name ?? comment.author ?? 'unknown',
+          subredditId: input.subreddit?.id ?? scope.subredditId,
+          subredditName: input.subreddit?.name ?? scope.subredditName,
+          threadId: post?.id ? withPrefix('t3', post.id) : withPrefix('t3', comment.postId),
+          threadTitle: post?.title ?? 'Live Reddit thread',
+          text: comment.body,
+          permalink: comment.permalink,
+          createdAt: comment.createdAt
+            ? new Date(comment.createdAt * 1000).toISOString()
+            : undefined,
+          source: 'live',
+        })
+    );
 
     return c.json<TriggerResponse>({}, 200);
   } catch (error) {
@@ -88,19 +95,26 @@ triggers.post('/on-post-create', async (c) => {
     const post = input.post;
     if (!post?.title && !post?.selftext) return c.json<TriggerResponse>({}, 200);
 
-    await processNewContent({
-      contentId: withPrefix('t3', post.id),
-      contentType: 'post',
-      author: input.author?.name ?? 'unknown',
-      subredditId: input.subreddit?.id ?? scope.subredditId,
-      subredditName: input.subreddit?.name ?? scope.subredditName,
-      threadId: withPrefix('t3', post.id),
-      threadTitle: post.title,
-      text: `${post.title}\n\n${post.selftext ?? ''}`,
-      permalink: post.permalink,
-      createdAt: post.createdAt ? new Date(post.createdAt * 1000).toISOString() : undefined,
-      source: 'live',
-    });
+    await runWithScope(
+      {
+        subredditId: input.subreddit?.id ?? scope.subredditId,
+        subredditName: input.subreddit?.name ?? scope.subredditName,
+      },
+      () =>
+        processNewContent({
+          contentId: withPrefix('t3', post.id),
+          contentType: 'post',
+          author: input.author?.name ?? 'unknown',
+          subredditId: input.subreddit?.id ?? scope.subredditId,
+          subredditName: input.subreddit?.name ?? scope.subredditName,
+          threadId: withPrefix('t3', post.id),
+          threadTitle: post.title,
+          text: `${post.title}\n\n${post.selftext ?? ''}`,
+          permalink: post.permalink,
+          createdAt: post.createdAt ? new Date(post.createdAt * 1000).toISOString() : undefined,
+          source: 'live',
+        })
+    );
 
     return c.json<TriggerResponse>({}, 200);
   } catch (error) {

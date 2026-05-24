@@ -23,6 +23,7 @@ export type Actor = 'ai' | 'moderator' | 'system';
 export type DuplicateStatus = 'open' | 'reviewed' | 'removed' | 'ignored';
 export type ThreadStatus = 'stable' | 'heated' | 'under_attack';
 export type RuleQuestionStatus = 'answered' | 'drafted' | 'ignored';
+export type AiProvider = 'openai' | 'groq' | 'fallback';
 
 export type ModeratorAccess = {
   isModerator: boolean;
@@ -80,7 +81,26 @@ export type ContentDecision = {
   permalink?: string | undefined;
   createdAt: string;
   duplicateClusterId?: string | undefined;
+  aiProvider?: AiProvider | undefined;
   source: 'live';
+};
+
+export type ThreadQueueGroup = {
+  threadId: string;
+  title: string;
+  status: ThreadStatus;
+  riskScore: number;
+  topCategory: string;
+  suggestedAction: string;
+  totalItems: number;
+  reviewItems: number;
+  safeItems: number;
+  highRiskItems: number;
+  ruleQuestions: number;
+  duplicateClusters: number;
+  latestAt: string;
+  aiProvider: AiProvider | 'mixed';
+  topDecisions: ContentDecision[];
 };
 
 export type UserRiskProfile = {
@@ -210,6 +230,7 @@ export type DashboardResponse = {
   stats: DashboardStats;
   policy: PolicyConfig;
   liveFeed: ContentDecision[];
+  threadQueue: ThreadQueueGroup[];
   riskyUsers: UserRiskProfile[];
   threads: ThreadRisk[];
   duplicateClusters: DuplicateCluster[];
@@ -233,6 +254,22 @@ export type AskRedDefenceResponse = {
   answer: string;
   citedSignals: string[];
   recommendedAction?: string | undefined;
+};
+
+export type AiConfigStatus = {
+  provider: 'groq' | 'openai' | 'fallback';
+  model: string;
+  hasGroqKey: boolean;
+  hasOpenAiKey: boolean;
+  keySource: 'devvit_settings' | 'reddefence_settings' | 'env' | 'none';
+  updatedAt?: string | undefined;
+};
+
+export type SaveAiConfigRequest = {
+  provider?: 'groq' | 'openai';
+  model?: string;
+  groqKey?: string;
+  openAiKey?: string;
 };
 
 export type NewContentInput = {

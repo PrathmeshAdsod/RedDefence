@@ -1,20 +1,26 @@
 import { Bot, Flame, ShieldCheck, Siren, Timer } from 'lucide-react';
-import type { ContentDecision, DashboardResponse } from '../../shared/types';
-import { RiskFeedCard } from '../components/RiskFeedCard';
+import type { DashboardResponse } from '../../shared/types';
 import { AskPanel } from '../components/AskPanel';
 import { Badge, EmptyState, KpiCard, Panel, RiskMeter, Sparkline, threatBadge } from '../components/ui';
 import { titleCase } from '../lib/format';
 
 export const Overview = ({
   dashboard,
-  onAction,
   onNavigate,
 }: {
   dashboard: DashboardResponse;
-  onAction: Parameters<typeof RiskFeedCard>[0]['onAction'];
   onNavigate: (page: string) => void;
 }) => {
-  const { stats, liveFeed, riskyUsers, threads, duplicateClusters, briefing, timeline } = dashboard;
+  const {
+    stats,
+    liveFeed,
+    threadQueue,
+    riskyUsers,
+    threads,
+    duplicateClusters,
+    briefing,
+    timeline,
+  } = dashboard;
 
   return (
     <div className="space-y-5">
@@ -30,14 +36,55 @@ export const Overview = ({
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(330px,0.75fr)]">
         <div className="space-y-5">
-          <Panel title="Live Risk Feed" eyebrow="Priority queue" action={<Badge tone="info">Evidence first</Badge>}>
-            <div className="space-y-3">
-              {liveFeed.length ? (
-                liveFeed.slice(0, 5).map((item: ContentDecision) => (
-                  <RiskFeedCard key={item.id} decision={item} onAction={onAction} />
+          <Panel
+            title="Priority Threads"
+            eyebrow="Post-wise moderation queue"
+            action={<Badge tone="info">{liveFeed.length} flagged items</Badge>}
+          >
+            <div className="grid gap-3 lg:grid-cols-2">
+              {threadQueue.length ? (
+                threadQueue.slice(0, 6).map((group) => (
+                  <button
+                    key={group.threadId}
+                    type="button"
+                    onClick={() => onNavigate('live')}
+                    className="rounded-lg border border-white/10 bg-white/[0.04] p-4 text-left transition hover:bg-white/[0.07]"
+                  >
+                    <div className="mb-3 flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="mb-2 flex flex-wrap gap-2">
+                          <Badge
+                            tone={
+                              group.status === 'under_attack'
+                                ? 'danger'
+                                : group.status === 'heated'
+                                  ? 'warn'
+                                  : 'good'
+                            }
+                          >
+                            {titleCase(group.status)}
+                          </Badge>
+                          <Badge tone={group.aiProvider === 'fallback' ? 'warn' : 'ai'}>
+                            AI {titleCase(group.aiProvider)}
+                          </Badge>
+                        </div>
+                        <h3 className="truncate font-semibold text-slate-50">{group.title}</h3>
+                        <p className="mt-1 text-sm text-slate-400">{group.suggestedAction}</p>
+                      </div>
+                      <Badge tone={group.riskScore >= 75 ? 'danger' : group.riskScore >= 40 ? 'warn' : 'good'}>
+                        {group.riskScore}
+                      </Badge>
+                    </div>
+                    <div className="grid grid-cols-4 gap-2 text-center text-xs">
+                      <Mini label="Items" value={group.totalItems} />
+                      <Mini label="Review" value={group.reviewItems} />
+                      <Mini label="High" value={group.highRiskItems} />
+                      <Mini label="Safe" value={group.safeItems} />
+                    </div>
+                  </button>
                 ))
               ) : (
-                <EmptyState title="No risky content yet" body="New posts and comments will appear here after RedDefence analyzes live subreddit activity." />
+                <EmptyState title="No priority threads yet" body="New posts and comments will be grouped by thread after RedDefence analyzes live subreddit activity." />
               )}
             </div>
           </Panel>
@@ -171,3 +218,10 @@ export const Overview = ({
     </div>
   );
 };
+
+const Mini = ({ label, value }: { label: string; value: number }) => (
+  <div className="rounded-md border border-white/10 bg-black/20 p-2">
+    <div className="font-semibold text-slate-100">{value}</div>
+    <div className="mt-0.5 uppercase tracking-[0.1em] text-slate-500">{label}</div>
+  </div>
+);

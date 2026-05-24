@@ -7,6 +7,8 @@ import { listDuplicateClusters } from './duplicateDetector';
 import { listRuleQuestions } from './ruleResponder';
 import { listThreads } from './threadRiskService';
 import { listRiskyUsers } from './userRiskService';
+import { getAiConfig } from './aiConfig';
+import { generateJsonWithAi } from './llmService';
 import { getEmergencyShield, getPolicy } from './policyService';
 
 const threatFromSignals = (
@@ -27,6 +29,7 @@ export const buildDashboardStats = async (): Promise<DashboardStats> => {
   const audit = await getAuditLog(300);
   const threads = await listThreads(100);
   const emergencyShield = await getEmergencyShield();
+  const aiConfig = await getAiConfig();
   const { subredditName } = getScope();
   const maxThreadRisk = Math.max(0, ...threads.map((thread) => thread.riskScore));
   const criticalUsers = users.filter((user) => user.riskLevel === 'critical').length;
@@ -48,12 +51,7 @@ export const buildDashboardStats = async (): Promise<DashboardStats> => {
       ).toFixed(1)
     ),
     currentMode: policy.mode,
-    aiStatus:
-      process.env.AI_PROVIDER === 'groq' && process.env.GROQ_API_KEY
-        ? 'groq'
-        : process.env.OPENAI_API_KEY
-          ? 'ready'
-          : 'fallback',
+    aiStatus: aiConfig.groqKey ? 'groq' : aiConfig.openAiKey ? 'ready' : 'fallback',
     emergencyShield,
   };
 };
@@ -95,6 +93,37 @@ export const buildBriefing = async (): Promise<Briefing> => {
     generatedAt: nowIso(),
     source: 'live',
   };
+
+  const ai = await generateJsonWithAi<{
+    communityStatus?: string;
+    topIssue?: string;
+    recommendedAction?: string;
+  }>({
+    system:
+      'You write concise daily moderation briefings from structured signals. Return JSON with communityStatus, topIssue, recommendedAction. Use only supplied data, do not invent counts, keep each field under 160 characters, do not recommend permanent bans.',
+    user: {
+      stats,
+      topThreads: threads.slice(0, 5),
+      topDuplicateClusters: clusters.slice(0, 5),
+      ruleQuestionCounts: {
+        total: questions.length,
+        answered: questions.filter((question) => question.status === 'answered').length,
+        drafted: questions.filter((question) => question.status === 'drafted').length,
+      },
+      deterministicBriefing: briefing,
+    },
+    maxTokens: 360,
+  });
+
+  if (ai.value?.communityStatus) {
+    briefing.communityStatus = String(ai.value.communityStatus).slice(0, 180);
+  }
+  if (ai.value?.topIssue) {
+    briefing.topIssue = String(ai.value.topIssue).slice(0, 180);
+  }
+  if (ai.value?.recommendedAction) {
+    briefing.recommendedAction = String(ai.value.recommendedAction).slice(0, 180);
+  }
 
   await jsonSet(keys.briefings(subredditId), briefing);
   return briefing;
