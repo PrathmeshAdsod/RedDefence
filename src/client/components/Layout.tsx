@@ -1,4 +1,4 @@
-﻿import type { ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import {
   Activity,
   Bot,
@@ -9,15 +9,17 @@ import {
   History,
   LayoutDashboard,
   ListChecks,
+  Moon,
   Radar,
   Settings,
   Shield,
   Siren,
+  Sun,
   Users,
 } from 'lucide-react';
 import type { DashboardStats, ModerationMode } from '../../shared/types';
 import { Badge, Button, cn, ModeBadge, ThreatIcon, threatBadge } from './ui';
-import { titleCase } from '../lib/format';
+import { aiProviderLabel, formatCountdown } from '../lib/format';
 
 export type PageKey =
   | 'overview'
@@ -30,6 +32,8 @@ export type PageKey =
   | 'timeline'
   | 'audit'
   | 'settings';
+
+export type ThemeMode = 'dark' | 'light';
 
 const nav = [
   { key: 'overview', label: 'Overview', icon: LayoutDashboard },
@@ -52,7 +56,10 @@ export const Layout = ({
   children,
   onShield,
   onRefresh,
+  theme,
+  onToggleTheme,
   busy,
+  livePolling,
 }: {
   page: PageKey;
   setPage: (page: PageKey) => void;
@@ -61,90 +68,148 @@ export const Layout = ({
   children: ReactNode;
   onShield: () => void;
   onRefresh: () => void;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
   busy?: boolean | undefined;
-}) => (
-  <div className="min-h-screen bg-[#050812] text-slate-100">
-    <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_18%_8%,rgba(14,165,233,0.18),transparent_32%),radial-gradient(circle_at_82%_0%,rgba(99,102,241,0.14),transparent_34%),radial-gradient(circle_at_56%_100%,rgba(20,184,166,0.08),transparent_34%),linear-gradient(180deg,rgba(8,13,28,0.94),rgba(2,6,23,0.99))]" />
-    <div className="relative grid min-h-screen lg:grid-cols-[260px_1fr]">
-      <aside className="border-r border-white/10 bg-slate-950/72 backdrop-blur-xl">
-        <div className="flex h-20 items-center gap-3 border-b border-white/10 px-5">
-          <div className="grid h-11 w-11 place-items-center rounded-lg border border-sky-300/35 bg-sky-400/10 shadow-[0_0_34px_rgba(14,165,233,0.18)]">
-            <Shield className="h-6 w-6 text-sky-100" />
-          </div>
-          <div>
-            <div className="text-lg font-semibold tracking-tight">RedDefence AI</div>
-            <div className="text-xs text-slate-500">Defend before chaos spreads</div>
-          </div>
-        </div>
+  livePolling?: boolean | undefined;
+}) => {
+  const shieldActive = stats?.emergencyShield?.active;
+  const shieldExpiresAt = stats?.emergencyShield?.expiresAt;
 
-        <nav className="space-y-1 p-3">
-          {nav.map((item) => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.key}
-                type="button"
-                onClick={() => setPage(item.key)}
-                className={cn(
-                  'flex min-h-10 w-full items-center gap-3 rounded-md px-3 text-sm font-medium text-slate-400 transition hover:bg-white/[0.06] hover:text-white',
-                  page === item.key && 'bg-white/[0.08] text-white shadow-inner'
-                )}
-              >
-                <Icon className="h-4 w-4" />
-                {item.label}
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="mx-3 mt-3 rounded-lg border border-white/10 bg-white/[0.045] p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
-              Safety Posture
-            </span>
-            <Bot className="h-4 w-4 text-violet-300" />
+  return (
+    <div className="rd-app min-h-screen">
+      <div className="rd-backdrop pointer-events-none fixed inset-0" />
+      <div className="rd-grid pointer-events-none fixed inset-0 opacity-70" />
+      <div className="rd-scanline pointer-events-none fixed left-0 right-0 top-0" />
+      <div className="relative grid min-h-screen lg:grid-cols-[260px_1fr]">
+        <aside className="rd-sidebar border-r backdrop-blur-xl">
+          <div className="flex h-20 items-center gap-3 border-b border-white/10 px-5">
+            <div className="rd-icon-tile grid h-11 w-11 place-items-center rounded-lg border">
+              <Shield className="h-6 w-6 text-sky-200" />
+            </div>
+            <div>
+              <div className="text-lg font-semibold tracking-tight">RedDefence AI</div>
+              <div className="text-xs text-zinc-500">Defend before chaos spreads</div>
+            </div>
           </div>
-          <p className="text-sm leading-6 text-slate-300">
-            Risk score is a moderation priority signal, not a judgment of a person.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {mode ? <ModeBadge mode={mode} /> : null}
-            <Badge tone="good">Live Ready</Badge>
-          </div>
-        </div>
-      </aside>
 
-      <main className="min-w-0">
-        <header className="sticky top-0 z-20 border-b border-white/10 bg-slate-950/80 px-4 py-3 backdrop-blur-xl md:px-6">
-          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex flex-wrap items-center gap-3">
-              {stats ? <ThreatIcon level={stats.threatLevel} /> : <Shield className="h-5 w-5" />}
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-xl font-semibold">Defence Command Center</h1>
-                  {stats ? threatBadge(stats.threatLevel) : null}
-                  {mode ? <ModeBadge mode={mode} /> : null}
+          <nav className="space-y-1 p-3">
+            {nav.map((item) => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => setPage(item.key)}
+                  className={cn(
+                    'rd-focus rd-nav-item flex min-h-10 w-full items-center gap-3 rounded-md px-3 text-sm font-medium transition duration-200',
+                    page === item.key && 'rd-nav-active shadow-none'
+                  )}
+                >
+                  <Icon className="h-4 w-4" />
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Emergency Shield Status */}
+          {shieldActive && (
+            <div className="mx-3 mt-2 rounded-lg border border-white/20 bg-white/[0.08] p-3 animate-pulse">
+              <div className="flex items-center gap-2 mb-1">
+                <Siren className="h-4 w-4 text-white" />
+                <span className="text-xs font-semibold text-white uppercase tracking-[0.1em]">Shield Active</span>
+              </div>
+              {shieldExpiresAt && (
+                <div className="text-xs text-zinc-300">
+                  Expires in {formatCountdown(shieldExpiresAt)}
                 </div>
-                <p className="mt-1 text-sm text-slate-500">
-                  r/{stats?.subredditName ?? 'current subreddit'} status · AI {titleCase(stats?.aiStatus ?? 'fallback')} · all actions audited
-                </p>
+              )}
+            </div>
+          )}
+
+          <div className="rd-soft-panel mx-3 mt-3 rounded-lg border p-4">
+            <div className="mb-3 flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-[0.12em] text-zinc-500">
+                Safety Posture
+              </span>
+              <Bot className="h-4 w-4 text-sky-200" />
+            </div>
+            <p className="text-sm leading-6 text-zinc-300">
+              Risk score is a moderation priority signal, not a judgment of a person.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {mode ? <ModeBadge mode={mode} /> : null}
+              <Badge tone="good">Live Ready</Badge>
+            </div>
+            {/* SSE Connection Status */}
+            <div className="mt-3 flex items-center gap-2">
+              {livePolling ? (
+                <>
+                  <span className="rd-sse-dot h-2 w-2 rounded-full bg-emerald-400" />
+                  <span className="text-xs text-zinc-500">Live polling active</span>
+                </>
+              ) : (
+                <>
+                  <span className="h-2 w-2 rounded-full bg-zinc-700" />
+                  <span className="text-xs text-zinc-600">Connecting…</span>
+                </>
+              )}
+            </div>
+          </div>
+        </aside>
+
+        <main className="min-w-0">
+          <header className="rd-header sticky top-0 z-20 border-b px-4 py-3 backdrop-blur-xl md:px-6">
+            <div className="rd-blue-line pointer-events-none absolute inset-x-0 top-0 h-px" />
+            <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+              <div className="flex flex-wrap items-center gap-3">
+                {stats ? <ThreatIcon level={stats.threatLevel} /> : <Shield className="h-5 w-5" />}
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h1 className="text-xl font-semibold tracking-tight">Defence Command Center</h1>
+                    {stats ? threatBadge(stats.threatLevel) : null}
+                    {mode ? <ModeBadge mode={mode} /> : null}
+                  </div>
+                  <p className="mt-1 text-sm text-zinc-500">
+                    r/{stats?.subredditName ?? 'current subreddit'} —{' '}
+                    {aiProviderLabel(stats?.aiStatus)} online —{' '}
+                    {stats?.analyzedToday ?? 0} analyzed today —{' '}
+                    {stats?.autoActionsToday ?? 0} auto-actions today
+                  </p>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  onClick={onToggleTheme}
+                  title={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+                >
+                  {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                  {theme === 'dark' ? 'Light' : 'Dark'}
+                </Button>
+                <Button onClick={onRefresh} disabled={busy} title="Refresh dashboard">
+                  <Gauge className="h-4 w-4" />
+                  Refresh
+                </Button>
+                {shieldActive ? (
+                  <Badge tone="danger">
+                    <Siren className="h-3.5 w-3.5" />
+                    Shield Active
+                    {shieldExpiresAt ? ` · ${formatCountdown(shieldExpiresAt)}` : ''}
+                  </Badge>
+                ) : (
+                  <Button onClick={onShield} disabled={busy} tone="ai" title="Activate Emergency Shield">
+                    <Siren className="h-4 w-4" />
+                    Activate Shield
+                  </Button>
+                )}
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button onClick={onRefresh} disabled={busy} title="Refresh dashboard">
-                <Gauge className="h-4 w-4" />
-                Refresh
-              </Button>
-              <Button onClick={onShield} disabled={busy} tone="ai" title="Activate Emergency Shield">
-                <Siren className="h-4 w-4" />
-                Activate Shield
-              </Button>
-            </div>
-          </div>
-        </header>
+          </header>
 
-        <div className="px-4 py-5 md:px-6">{children}</div>
-      </main>
+          <div className="px-4 py-5 md:px-6">{children}</div>
+        </main>
+      </div>
     </div>
-  </div>
-);
+  );
+};

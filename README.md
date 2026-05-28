@@ -15,7 +15,7 @@ Moderators do not just fight isolated bad comments. They fight fast-moving threa
 RedDefence AI gives moderators a premium command center inside Reddit:
 
 - **Defence Command Center** with threat level, current mode, live queue, risky users, threads, duplicate swarms, briefing, and incident timeline.
-- **Toxicity Shield** with strict JSON AI classification and deterministic fallback scoring when no AI key is present.
+- **Toxicity Shield** with strict JSON AI classification, Gemini/OpenAI support, and fail-closed guardrails when provider access is unavailable.
 - **Duplicate Swarm Detector** for exact duplicates, normalized duplicates, repeated links, and near-duplicate clusters.
 - **Risky User Profiles** that are subreddit-scoped, evidence-based, and include positive signals.
 - **Thread War Room** that groups active threads by stability, heat, and attack risk.
@@ -82,8 +82,8 @@ Backend:
 - Devvit Web server routes with Hono
 - Devvit Redis storage
 - Devvit triggers for new posts and comments
-- Server-side AI fetch only, with Groq/OpenAI support through Devvit settings or the moderator-only Settings screen
-- Deterministic fallback risk engine
+- Server-side AI fetch only, with Gemini/OpenAI support through Devvit settings or the moderator-only Settings screen
+- Strict fail-closed guardrails
 
 Core services:
 

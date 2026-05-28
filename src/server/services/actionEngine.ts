@@ -6,6 +6,10 @@ import { writeAuditLog, addTimelineEvent } from './auditLogService';
 import { getDecision, updateDecision } from './decisionService';
 import { getPolicy } from './policyService';
 import { recordUserAction } from './userRiskService';
+import { broadcastActionTaken } from './sseService';
+
+const AUTO_ACTIONS_ENABLED = false;
+const LIVE_REDDIT_REMOVALS_ENABLED = false;
 
 const realThingId = (contentId?: string) => {
   return Boolean(contentId && /^t[13]_[a-z0-9]+$/i.test(contentId));
@@ -44,6 +48,19 @@ export const rememberWarning = async (decision: ContentDecision) => {
   await jsonSet(keys.warnings(policy.subredditId), warnings);
 };
 
+// Build the best possible warning reply — uses LLM-generated personalized reply if available
+const buildWarningReply = (decision: ContentDecision): string => {
+  // Use LLM-generated personalized reply if available
+  if (decision.safeWarningReply && decision.safeWarningReply.trim().length > 20) {
+    return decision.safeWarningReply;
+  }
+
+  // Fallback: construct a rule-specific, personalized warning
+  const rule = decision.matchedRule ?? 'community civility rule';
+  const category = decision.category.replace(/_/g, ' ');
+  return `Hey u/${decision.author} — your recent ${decision.contentType} was flagged under the ${rule}. This looks like a potential ${category} issue (risk signal: ${decision.riskScore}/100). You're welcome to disagree with people or ideas, but please keep it civil. If you think this was a mistake, message the moderators and we'll review it. Thanks for being part of the community.`;
+};
+
 export const performAction = async (
   decisionId: string,
   requestedAction: 'remove' | 'warn' | 'mark_safe' | 'false_positive' | 'reply',
@@ -61,7 +78,14 @@ export const performAction = async (
   const errors: string[] = [];
 
   if (requestedAction === 'remove') {
-    if (realThingId(decision.contentId)) {
+    if (!LIVE_REDDIT_REMOVALS_ENABLED) {
+      actionType = 'live_removal_blocked_guardrail';
+      actionTaken = 'live_removal_blocked_guardrail';
+      status = 'review';
+      errors.push(
+        'Live Reddit removals are disabled by the RedDefence safety kill switch'
+      );
+    } else if (realThingId(decision.contentId)) {
       try {
         await reddit.remove(asThingId(decision.contentId), decision.category.includes('spam'));
         actionTaken = 'removed';
@@ -87,11 +111,10 @@ export const performAction = async (
     } else {
       if (realThingId(decision.contentId)) {
         try {
+          const warningText = replyText ?? buildWarningReply(decision);
           await reddit.submitComment({
             id: asThingId(decision.contentId),
-            text:
-              replyText ??
-              'Please keep the discussion civil. Your recent comment was flagged because it may contain a personal attack. You are welcome to disagree strongly, but avoid insulting other users directly.',
+            text: warningText,
           });
           actionTaken = 'warned';
           status = 'active';
@@ -162,6 +185,10 @@ export const performAction = async (
     source: decision.source,
   });
 
+  // Broadcast SSE event for real-time dashboard update
+  const { subredditId } = getScope();
+  broadcastActionTaken(subredditId, decision.contentId, actionTaken, decision.author);
+
   if (actionTaken === 'warned') {
     await recordUserAction(next, 'warn');
   }
@@ -220,31 +247,55 @@ export const rollbackDecision = async (
     source: 'system',
   });
 
+  const { subredditId } = getScope();
+  broadcastActionTaken(subredditId, decision.contentId, 'rolled_back', decision.author);
+
   return next;
 };
 
 export const applyAutomaticAction = async (decision: ContentDecision) => {
+  if (!AUTO_ACTIONS_ENABLED) {
+    await writeAuditLog({
+      actionType: 'automatic_action_blocked_guardrail',
+      actor: 'system',
+      contentId: decision.contentId,
+      author: decision.author,
+      riskScore: decision.riskScore,
+      confidence: decision.confidence,
+      category: decision.category,
+      matchedRule: decision.matchedRule,
+      evidence: [
+        'Automatic Reddit actions are disabled while AI provider domain access is unresolved',
+        ...decision.evidence,
+      ],
+      status: 'active',
+      source: decision.source,
+    });
+    return decision;
+  }
+
   const policy = await getPolicy();
   const allowAutoRemove =
     (policy.mode === 'autopilot' || policy.mode === 'emergency') &&
     decision.category !== 'rule_question' &&
     decision.riskScore >= policy.toxicityAutoRemoveThreshold &&
-    decision.confidence >= 0.88;
+    decision.confidence >= 0.92;  // High bar: only truly extreme content
   const allowAutoRemoveDuplicate =
     (policy.mode === 'autopilot' || policy.mode === 'emergency') &&
     Boolean(decision.duplicateClusterId) &&
     decision.riskScore >= policy.duplicateAutoRemoveThreshold &&
-    decision.confidence >= 0.82;
+    decision.confidence >= 0.88;
   const allowWarn =
     (policy.mode === 'warn' || policy.mode === 'autopilot' || policy.mode === 'emergency') &&
     decision.category !== 'rule_question' &&
-    decision.riskScore >= policy.warningThreshold;
+    decision.riskScore >= policy.warningThreshold &&
+    decision.confidence >= 0.75;  // Warn needs solid confidence too
 
   if (allowAutoRemove || allowAutoRemoveDuplicate) {
     return performAction(decision.id, 'remove', 'ai');
   }
 
-  if (allowWarn && decision.riskScore < policy.toxicityAutoRemoveThreshold) {
+  if (allowWarn && !allowAutoRemove && !allowAutoRemoveDuplicate) {
     return performAction(decision.id, 'warn', 'ai');
   }
 

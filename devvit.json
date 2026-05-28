@@ -6,7 +6,6 @@
       "enable": true,
       "domains": [
         "api.openai.com",
-        "api.groq.com",
         "generativelanguage.googleapis.com"
       ]
     },
@@ -42,6 +41,13 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/post-create"
+      },
+      {
+        "label": "Start Fresh RedDefence Session",
+        "description": "Clear RedDefence moderation data for this subreddit and create a fresh command center post",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/fresh-session"
       }
     ]
   },
@@ -55,14 +61,20 @@
       "AI_PROVIDER": {
         "type": "string",
         "label": "AI provider",
-        "helpText": "Use groq for the free-tier-friendly default.",
-        "defaultValue": "groq"
+        "helpText": "Use gemini for the Devvit-allowed free-tier-friendly default.",
+        "defaultValue": "gemini"
       },
       "AI_MODEL": {
         "type": "string",
         "label": "AI model",
-        "helpText": "Groq model used for moderation classification and rule-question detection.",
-        "defaultValue": "llama-3.1-8b-instant"
+        "helpText": "Gemini model used for moderation classification and rule-question detection.",
+        "defaultValue": "gemini-2.5-flash-lite"
+      },
+      "GEMINI_API_KEY": {
+        "type": "string",
+        "label": "Gemini API key",
+        "helpText": "Server-side secret for Google Gemini. Never exposed to the frontend.",
+        "isSecret": true
       },
       "GROQ_API_KEY": {
         "type": "string",
@@ -73,7 +85,7 @@
       "OPENAI_API_KEY": {
         "type": "string",
         "label": "OpenAI API key",
-        "helpText": "Optional fallback provider key. Never exposed to the frontend.",
+        "helpText": "Optional secondary provider key. Never exposed to the frontend.",
         "isSecret": true
       }
     }

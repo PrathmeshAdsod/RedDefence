@@ -35,7 +35,7 @@ export const PolicyLab = ({
       >
         <div className="space-y-6">
           <div>
-            <div className="mb-3 text-sm font-semibold text-slate-200">Moderation mode</div>
+            <div className="mb-3 text-sm font-semibold text-zinc-200">Moderation mode</div>
             <div className="grid gap-2 md:grid-cols-5">
               {modes.map((mode) => (
                 <button
@@ -44,8 +44,8 @@ export const PolicyLab = ({
                   onClick={() => set('mode', mode)}
                   className={`rounded-md border px-3 py-3 text-sm font-semibold transition ${
                     policy.mode === mode
-                      ? 'border-sky-300/55 bg-sky-500/15 text-sky-50 shadow-[0_0_28px_rgba(14,165,233,0.12)]'
-                      : 'border-white/10 bg-white/[0.04] text-slate-300 hover:bg-white/[0.08]'
+                      ? 'border-sky-300/70 bg-sky-300 text-black'
+                      : 'border-white/10 bg-white/[0.035] text-zinc-300 hover:bg-white/[0.07]'
                   }`}
                 >
                   {titleCase(mode)}
@@ -69,10 +69,10 @@ export const PolicyLab = ({
             <Select label="Strictness" value={policy.strictnessPreset} options={['shadow', 'standard', 'strict', 'custom']} onChange={(value) => set('strictnessPreset', value as PolicyConfig['strictnessPreset'])} />
           </div>
 
-          <label className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.045] p-4">
+          <label className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.035] p-4">
             <div>
-              <div className="font-semibold text-slate-100">Civility reminder drafts</div>
-              <div className="text-sm text-slate-500">Prepare thread reminders during raids without hiding context.</div>
+              <div className="font-semibold text-zinc-100">Civility reminder drafts</div>
+              <div className="text-sm text-zinc-500">Prepare thread reminders during raids without hiding context.</div>
             </div>
             <input
               type="checkbox"
@@ -86,12 +86,12 @@ export const PolicyLab = ({
 
       <Panel title="Shadow Mode Preview" eyebrow="Last 1,000 analyzed comments">
         <div className="space-y-4">
-          <div className="rounded-lg border border-amber-400/20 bg-amber-500/10 p-4">
-            <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-amber-100">
+          <div className="rounded-lg border border-sky-300/20 bg-sky-400/[0.055] p-4">
+            <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-sky-100">
               <ShieldAlert className="h-4 w-4" />
               Trust check
             </div>
-            <p className="text-sm leading-6 text-slate-300">
+            <p className="text-sm leading-6 text-zinc-300">
               Preview estimates what would happen before turning on stricter automation.
             </p>
           </div>
@@ -100,7 +100,7 @@ export const PolicyLab = ({
           <Preview label="Need human review" value={preview.wouldReview} tone="ai" />
           <Preview label="Rule questions answered" value={preview.wouldAnswer} tone="good" />
           <Preview label="Estimated time saved" value={`${preview.estimatedHoursSaved}h`} tone="neutral" />
-          <div className="rounded-lg border border-white/10 bg-white/[0.04] p-4 text-sm leading-6 text-slate-400">
+          <div className="rounded-lg border border-white/10 bg-white/[0.035] p-4 text-sm leading-6 text-zinc-400">
             No auto-removal below configured threshold. No automatic permanent bans. Rollback remains available.
           </div>
         </div>
@@ -122,10 +122,10 @@ const Slider = ({
   min?: number;
   max?: number;
 }) => (
-  <label className="rounded-lg border border-white/10 bg-white/[0.045] p-4">
+  <label className="rounded-lg border border-white/10 bg-white/[0.035] p-4">
     <div className="mb-3 flex items-center justify-between gap-3">
-      <span className="text-sm font-semibold text-slate-100">{label}</span>
-      <span className="text-sm text-slate-400">{value}</span>
+      <span className="text-sm font-semibold text-zinc-100">{label}</span>
+      <span className="text-sm text-zinc-400">{value}</span>
     </div>
     <input
       type="range"
@@ -149,12 +149,12 @@ const Select = ({
   options: string[];
   onChange: (value: string) => void;
 }) => (
-  <label className="rounded-lg border border-white/10 bg-white/[0.045] p-4">
-    <span className="mb-2 block text-sm font-semibold text-slate-100">{label}</span>
+  <label className="rounded-lg border border-white/10 bg-white/[0.035] p-4">
+    <span className="mb-2 block text-sm font-semibold text-zinc-100">{label}</span>
     <select
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      className="min-h-10 w-full rounded-md border border-white/10 bg-slate-950 px-3 text-sm text-slate-100"
+      className="rd-focus min-h-10 w-full rounded-md border border-white/10 bg-black px-3 text-sm text-zinc-100"
     >
       {options.map((option) => (
         <option key={option} value={option}>
@@ -174,8 +174,8 @@ const Preview = ({
   value: string | number;
   tone: 'danger' | 'warn' | 'ai' | 'good' | 'neutral';
 }) => (
-  <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.045] p-3">
-    <span className="text-sm text-slate-400">{label}</span>
+  <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.035] p-3">
+    <span className="text-sm text-zinc-400">{label}</span>
     <Badge tone={tone}>{value}</Badge>
   </div>
 );

@@ -14,18 +14,18 @@ export const RuleQuestions = ({
     <div className="space-y-3">
       {questions.length ? (
         questions.map((question) => (
-          <div key={question.id} className="rounded-lg border border-white/10 bg-white/[0.045] p-4">
+          <div key={question.id} className="rounded-lg border border-white/10 bg-[#0a0a0b]/78 p-4">
             <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <MessageCircleQuestion className="h-4 w-4 text-sky-300" />
-                  <h3 className="font-semibold text-slate-50">u/{question.author}</h3>
+                  <h3 className="font-semibold text-zinc-50">u/{question.author}</h3>
                   <Badge tone={question.status === 'answered' ? 'good' : question.status === 'drafted' ? 'ai' : 'neutral'}>
                     {titleCase(question.status)}
                   </Badge>
                   <Badge tone="neutral">{percent(question.confidence)} confidence</Badge>
                 </div>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-zinc-500">
                   {timeAgo(question.createdAt)} - {titleCase(question.questionType)}
                 </p>
               </div>
@@ -38,10 +38,10 @@ export const RuleQuestions = ({
                 Approve
               </Button>
             </div>
-            <blockquote className="mt-3 rounded-md border-l-2 border-sky-300/50 bg-black/20 px-4 py-3 text-sm text-slate-300">
+            <blockquote className="mt-3 rounded-md border-l-2 border-sky-300/50 bg-black/20 px-4 py-3 text-sm text-zinc-300">
               "{question.excerpt}"
             </blockquote>
-            <div className="mt-3 whitespace-pre-line rounded-md border border-violet-400/20 bg-violet-500/10 p-3 text-sm leading-6 text-slate-300">
+            <div className="mt-3 whitespace-pre-line rounded-md border border-sky-300/20 bg-sky-400/[0.055] p-3 text-sm leading-6 text-zinc-300">
               {question.answer}
             </div>
           </div>
@@ -52,4 +52,3 @@ export const RuleQuestions = ({
     </div>
   </Panel>
 );
-

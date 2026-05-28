@@ -19,16 +19,16 @@ export const Threads = ({
     {threads.length ? (
       <div className="grid gap-4 xl:grid-cols-2">
         {threads.map((thread) => (
-          <div key={thread.threadId} className="rounded-lg border border-white/10 bg-white/[0.045] p-4">
+          <div key={thread.threadId} className="rounded-lg border border-white/10 bg-[#0a0a0b]/78 p-4">
             <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-semibold text-slate-50">{thread.title}</h3>
+                  <h3 className="font-semibold text-zinc-50">{thread.title}</h3>
                   <Badge tone={thread.status === 'under_attack' ? 'danger' : thread.status === 'heated' ? 'warn' : 'good'}>
                     {titleCase(thread.status)}
                   </Badge>
                 </div>
-                <p className="mt-1 text-sm text-slate-500">{thread.suggestedAction}</p>
+                <p className="mt-1 text-sm text-zinc-500">{thread.suggestedAction}</p>
               </div>
               <Sparkline points={thread.trend} />
             </div>
@@ -67,10 +67,10 @@ const Metric = ({
   value: number;
 }) => (
   <div className="rounded-md border border-white/10 bg-black/20 p-3">
-    <div className="mb-2 flex items-center gap-2 text-xs uppercase tracking-[0.1em] text-slate-500">
+    <div className="mb-2 flex items-center gap-2 text-xs uppercase tracking-[0.1em] text-zinc-500">
       {icon}
       {label}
     </div>
-    <div className="text-lg font-semibold text-slate-100">{value}</div>
+    <div className="text-lg font-semibold text-zinc-100">{value}</div>
   </div>
 );

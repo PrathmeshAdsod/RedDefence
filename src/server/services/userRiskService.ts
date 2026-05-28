@@ -16,7 +16,10 @@ const riskLevel = (score: number): UserRiskProfile['riskLevel'] => {
 };
 
 const buildRecommendation = (profile: UserRiskProfile) => {
-  if (profile.trusted) return 'Trusted by moderators - observe only unless new severe evidence appears';
+  if (profile.trusted) return 'Trusted by moderators — observe only unless new severe evidence appears';
+  if (profile.cooldownUntil && new Date(profile.cooldownUntil) > new Date()) {
+    return `On moderation cooldown until ${new Date(profile.cooldownUntil).toLocaleTimeString()} — all content receives closer scrutiny`;
+  }
   if (profile.riskScore >= 88) return 'Immediate review + temporary cooldown consideration';
   if (profile.riskScore >= 70) return 'Final warning + monitor current heated threads';
   if (profile.riskScore >= 40) return 'Soft warning if behavior repeats';
@@ -64,6 +67,9 @@ const topReasonsFromSignals = (profile: UserRiskProfile) => {
     profile.removals ? `${profile.removals} removals tied to evidence` : undefined,
     profile.ignoredWarnings
       ? `${profile.ignoredWarnings} possible ignored warnings`
+      : undefined,
+    profile.cooldownUntil && new Date(profile.cooldownUntil) > new Date()
+      ? 'Currently on moderation cooldown'
       : undefined,
   ].filter((reason): reason is string => Boolean(reason));
 };
@@ -219,4 +225,34 @@ export const markTrusted = async (username: string, trusted = true) => {
     next.riskScore
   );
   return next;
+};
+
+// Cooldown: temporarily increase scrutiny on a user for N minutes
+export const applyUserCooldown = async (username: string, durationMinutes = 60): Promise<UserRiskProfile | undefined> => {
+  const { subredditId } = getScope();
+  const existing = await getUserProfile(username);
+  if (!existing) return undefined;
+
+  const cooldownUntil = new Date(Date.now() + durationMinutes * 60_000).toISOString();
+  const next: UserRiskProfile = {
+    ...existing,
+    cooldownUntil,
+    updatedAt: nowIso(),
+  };
+  next.recommendation = buildRecommendation(next);
+
+  await saveHashEntity(
+    keys.users(subredditId),
+    keys.usersIndex(subredditId),
+    username.toLowerCase(),
+    next,
+    next.riskScore
+  );
+  return next;
+};
+
+// Check if user is currently on cooldown
+export const isUserOnCooldown = (profile: UserRiskProfile): boolean => {
+  if (!profile.cooldownUntil) return false;
+  return new Date(profile.cooldownUntil) > new Date();
 };

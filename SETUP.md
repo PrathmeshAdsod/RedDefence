@@ -59,7 +59,7 @@ Important fields:
   "permissions": {
     "http": {
       "enable": true,
-      "domains": ["api.openai.com", "api.groq.com", "generativelanguage.googleapis.com"]
+      "domains": ["api.openai.com", "generativelanguage.googleapis.com"]
     },
     "redis": true,
     "reddit": {
@@ -89,15 +89,15 @@ Copy-Item .env.example .env
 Minimum local values:
 
 ```env
-AI_PROVIDER=groq
+AI_PROVIDER=gemini
 OPENAI_API_KEY=
 GROQ_API_KEY=
 GEMINI_API_KEY=
-AI_MODEL=llama-3.1-8b-instant
+AI_MODEL=gemini-2.5-flash-lite
 DEVVIT_SUBREDDIT=your_test_subreddit
 ```
 
-AI key is optional for live testing. If the configured provider key is blank, RedDefence uses the deterministic fallback scoring engine and does not crash.
+Gemini or OpenAI keys enable the AI-first moderation loop. If provider access is unavailable, RedDefence fails closed: it logs/reviews items but does not warn, remove, or auto-reply.
 
 For local playtest, `.env` is loaded through `dotenv`.
 
@@ -112,22 +112,22 @@ npx devvit settings set GROQ_API_KEY
 Use:
 
 ```txt
-AI_PROVIDER = groq
-AI_MODEL = llama-3.1-8b-instant
-GROQ_API_KEY = your Groq key
+AI_PROVIDER = gemini
+AI_MODEL = gemini-2.5-flash-lite
+GEMINI_API_KEY = your Gemini key
 ```
 
-The Groq key is configured as a secret global app setting in `devvit.json`, so the frontend never sees it.
+The Gemini key is configured as a secret global app setting in `devvit.json`, so the frontend never sees it.
 
 If the Devvit settings CLI returns a settings RPC error, open the installed RedDefence post as a moderator, go to **Settings**, and save:
 
 ```txt
-Provider: Groq
-Model: llama-3.1-8b-instant
-Groq API key: your Groq key
+Provider: Gemini
+Model: gemini-2.5-flash-lite
+Gemini API key: your Gemini key
 ```
 
-That fallback stores the key server-side in Devvit Redis for this subreddit install. The key is never returned to the browser and the UI only shows whether a key is present.
+That in-app setup stores the key server-side in Devvit Redis for this subreddit install. The key is never returned to the browser and the UI only shows whether a key is present.
 
 ## 5. Run Locally / Playtest
 
@@ -252,12 +252,12 @@ Recommended recording path:
 
 The AI classifier and rule-question detector are server-side only. The frontend never sees API keys.
 
-Groq local env, recommended for free-tier-friendly live tests:
+Gemini local env, recommended for Devvit-compatible free-tier-friendly live tests:
 
 ```env
-AI_PROVIDER=groq
-GROQ_API_KEY=gsk-...
-AI_MODEL=llama-3.1-8b-instant
+AI_PROVIDER=gemini
+GEMINI_API_KEY=your_google_ai_studio_key
+AI_MODEL=gemini-2.5-flash-lite
 ```
 
 OpenAI env:
@@ -268,14 +268,25 @@ OPENAI_API_KEY=sk-...
 AI_MODEL=gpt-4.1-mini
 ```
 
-If the AI provider returns invalid JSON, times out, or is missing, RedDefence falls back to deterministic scoring:
+If the AI provider returns invalid JSON, times out, or is missing, RedDefence fails closed:
 
-- risky keywords
-- severe phrases
-- repeated words
-- suspicious links
-- duplicate hashes
-- policy thresholds
+- no auto-removal
+- no auto-warning
+- no auto-reply
+- a review/audit entry explains that AI was unavailable
+- duplicate/thread signals may still be stored for context, but they do not replace the LLM moderation decision
+
+For Gemini live tests, the server calls:
+
+```txt
+https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent
+```
+
+with model:
+
+```txt
+gemini-2.5-flash-lite
+```
 
 ## 12. Storage Model
 
@@ -295,7 +306,31 @@ rd:<subredditId>:briefings
 
 The app stores excerpts, hashes, summaries, evidence, and action state. It does not store huge raw text forever.
 
-## 13. Real Testing Notes
+## 13. Fresh Live-Data Reset
+
+There is no visible "clear store data" button in the app UI. For a clean live demo run, use the subreddit moderator menu:
+
+```txt
+Start Fresh RedDefence Session
+```
+
+That clears RedDefence moderation data for the current subreddit, preserves policy and AI provider config, creates a fresh command center post, and opens it.
+
+Moderators can also call the hidden reset route from the installed RedDefence webview browser console:
+
+```js
+fetch('/api/admin/reset-live-data', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: '{}'
+}).then((r) => r.json()).then(console.log)
+```
+
+This clears decisions, risky users, threads, duplicate clusters, rule questions, audit log, timeline, daily stats, warning cooldowns, and emergency state for the current subreddit. It preserves policy and AI provider config so you do not need to paste the Gemini key again.
+
+For the current live-demo build, the app also runs a one-time install/upgrade cleanup marker named `live-demo-reset-2026-05-28`. It clears the same data once for the installed subreddit, then records a Redis marker so future reloads do not keep wiping live test data.
+
+## 14. Real Testing Notes
 
 Real:
 
@@ -303,7 +338,7 @@ Real:
 - Devvit Redis storage.
 - Backend routes.
 - Policy updates.
-- Risk scoring and fallback engine.
+- AI-first risk scoring and strict fail-closed guardrails.
 - Duplicate normalization/hash/similarity detection.
 - User and thread risk updates.
 - Audit logging.
@@ -313,7 +348,7 @@ Real:
 
 When content IDs are real `t1_` comments or `t3_` posts and permissions are available, action code attempts Reddit remove/approve/reply APIs. Start in Assist Mode so you can confirm the queue before allowing stricter automation.
 
-## 14. Deploy / Publish
+## 15. Deploy / Publish
 
 Type-check and build:
 
@@ -340,7 +375,7 @@ Publish when ready:
 npx devvit publish
 ```
 
-## 15. Troubleshooting
+## 16. Troubleshooting
 
 ### Devvit says the app name is taken
 
@@ -363,14 +398,14 @@ npx devvit logs your_test_subreddit
 
 ### AI does not work
 
-Leave the key blank for fallback mode or set:
+Leave the key blank only to test fail-closed behavior, or set:
 
 ```env
-AI_PROVIDER=groq
-GROQ_API_KEY=gsk-...
+AI_PROVIDER=gemini
+GEMINI_API_KEY=your_google_ai_studio_key
 ```
 
-Fallback mode is expected and safe.
+Fail-closed mode is expected and safe for setup testing, but the hackathon demo should use Gemini or OpenAI for AI-first decisions.
 
 ### Remove/warn does not affect Reddit content
 
@@ -391,11 +426,11 @@ npm run build
 
 Fix TypeScript errors first. Devvit upload should be done only after a clean build.
 
-## 16. Known Limitations
+## 17. Known Limitations
 
 - No automatic permanent bans by design.
 - Rule answers are general and should be customized per subreddit before production use.
-- The AI classifier supports Groq and OpenAI through Devvit app settings, the moderator-only in-app AI config screen, or local server-side environment variables.
+- The AI classifier supports Gemini and OpenAI through Devvit app settings, the moderator-only in-app AI config screen, or local server-side environment variables. Groq is not recommended for deployed Devvit because Reddit currently blocks non-approved AI provider domains.
 - For a fully clean production-style run, install the app on a fresh test subreddit and use new live comments.
 - Live Reddit actions are attempted only when target IDs look like real Reddit thing IDs.
 - False-positive learning stores feedback and rollback state, but does not yet retrain a model.

@@ -25,7 +25,6 @@ export const keys = {
   policy: (subredditId: string) => `rd:${subredditId}:policy`,
   stats: (subredditId: string) => `rd:${subredditId}:stats`,
   emergency: (subredditId: string) => `rd:${subredditId}:emergency`,
-  demo: (subredditId: string) => `rd:${subredditId}:demo`,
   warnings: (subredditId: string) => `rd:${subredditId}:warnings`,
   feedback: (subredditId: string) => `rd:${subredditId}:feedback`,
   aiConfig: (subredditId: string) => `rd:${subredditId}:ai_config`,
@@ -47,4 +46,13 @@ export const keys = {
   briefings: (subredditId: string) => `rd:${subredditId}:briefings`,
   briefingsIndex: (subredditId: string) => `rd:${subredditId}:briefings:index`,
   duplicateHashes: (subredditId: string) => `rd:${subredditId}:duplicate_hashes`,
+
+  // Idempotency: track which contentIds have been processed
+  processedContent: (subredditId: string) => `rd:${subredditId}:processed_content`,
+  // User cooldown: per-user temporary moderation boost
+  userCooldowns: (subredditId: string) => `rd:${subredditId}:user_cooldowns`,
+  // Daily stats counters
+  dailyStats: (subredditId: string, dateStr: string) => `rd:${subredditId}:daily:${dateStr}`,
+  // Last activity timestamps
+  lastActivity: (subredditId: string) => `rd:${subredditId}:last_activity`,
 };

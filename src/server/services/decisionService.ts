@@ -1,4 +1,4 @@
-import type { AiProvider, ContentDecision, ThreadQueueGroup } from '../../shared/types';
+import type { AiProvider, ContentDecision, PostDetail, ThreadQueueGroup } from '../../shared/types';
 import { getScope, keys } from '../storage/keys';
 import {
   getHashEntity,
@@ -6,6 +6,7 @@ import {
   saveHashEntity,
 } from '../storage/redisRepository';
 import { listThreads } from './threadRiskService';
+import { listRuleQuestions } from './ruleResponder';
 
 export const saveDecision = async (decision: ContentDecision) => {
   const { subredditId } = getScope();
@@ -50,9 +51,9 @@ export const listReviewDecisions = async (limit = 80) => {
 
 const groupProvider = (items: ContentDecision[]): AiProvider | 'mixed' => {
   const providers = Array.from(
-    new Set(items.map((item) => item.aiProvider ?? 'fallback'))
+    new Set(items.map((item) => item.aiProvider ?? 'ai_unavailable'))
   );
-  return providers.length === 1 ? providers[0] ?? 'fallback' : 'mixed';
+  return providers.length === 1 ? providers[0] ?? 'ai_unavailable' : 'mixed';
 };
 
 const topCategory = (items: ContentDecision[]) => {
@@ -141,4 +142,71 @@ export const updateDecision = async (decision: ContentDecision) => {
     Date.parse(decision.createdAt)
   );
   return decision;
+};
+
+// Get all decisions belonging to a specific thread/post
+export const getDecisionsByThread = async (threadId: string): Promise<ContentDecision[]> => {
+  const decisions = await listDecisions(500);
+  return decisions.filter(
+    (d) => d.threadId === threadId || d.contentId === threadId
+  ).sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+};
+
+// Get all decisions attributed to a specific author
+export const getDecisionsByUser = async (username: string): Promise<ContentDecision[]> => {
+  const decisions = await listDecisions(500);
+  return decisions
+    .filter((d) => d.author.toLowerCase() === username.toLowerCase())
+    .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+    .slice(0, 50);
+};
+
+// Build a complete post detail view
+export const buildPostDetail = async (threadId: string): Promise<PostDetail | undefined> => {
+  const [decisions, threads, questions] = await Promise.all([
+    getDecisionsByThread(threadId),
+    listThreads(200),
+    listRuleQuestions(200),
+  ]);
+
+  if (decisions.length === 0) return undefined;
+
+  const thread = threads.find((t) => t.threadId === threadId);
+  const postDecision = decisions.find((d) => d.contentType === 'post' && d.contentId === threadId);
+  const commentDecisions = decisions.filter((d) => d.contentType === 'comment' || d.contentId !== threadId);
+  const threadQuestions = questions.filter((q) => decisions.some((d) => d.contentId === q.contentId));
+
+  const maxRisk = Math.max(0, ...decisions.map((d) => d.riskScore));
+  const highRiskCount = decisions.filter((d) => d.riskScore >= 75).length;
+  const status = highRiskCount >= 3 ? 'under_attack' : highRiskCount >= 1 ? 'heated' : 'stable';
+
+  const autoActionsCount = decisions.filter(
+    (d) => d.actionTaken.includes('remove') || d.actionTaken.includes('warn') || d.actionTaken === 'answered'
+  ).length;
+  const warningsSentCount = decisions.filter((d) => d.actionTaken === 'warned').length;
+
+  const suggestedAction =
+    status === 'under_attack'
+      ? 'This thread needs immediate attention — consider Emergency Shield'
+      : status === 'heated'
+        ? 'Drop a civility reminder and review flagged items'
+        : 'Thread is stable — continue monitoring';
+
+  return {
+    threadId,
+    threadTitle: thread?.title ?? postDecision?.threadTitle ?? decisions[0]?.threadTitle ?? 'Untitled',
+    permalink: postDecision?.permalink ?? decisions[0]?.permalink,
+    postDecision,
+    commentDecisions,
+    ruleQuestions: threadQuestions,
+    riskScore: maxRisk,
+    status,
+    totalAnalyzed: decisions.length,
+    autoActionsCount,
+    warningsSentCount,
+    suggestedAction,
+    aiProvider: groupProvider(decisions),
+  };
 };

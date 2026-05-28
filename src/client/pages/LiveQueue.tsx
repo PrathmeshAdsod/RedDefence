@@ -9,7 +9,7 @@ import type { ReactNode } from 'react';
 import type { ContentDecision, ThreadQueueGroup } from '../../shared/types';
 import { RiskFeedCard } from '../components/RiskFeedCard';
 import { Badge, EmptyState, Panel, RiskMeter } from '../components/ui';
-import { timeAgo, titleCase } from '../lib/format';
+import { aiProviderLabel, timeAgo, titleCase } from '../lib/format';
 
 export const LiveQueue = ({
   groups,
@@ -33,12 +33,12 @@ export const LiveQueue = ({
           groups.map((group) => (
             <section
               key={group.threadId}
-              className="overflow-hidden rounded-lg border border-white/10 bg-white/[0.04]"
+              className="overflow-hidden rounded-lg border border-white/10 bg-[#0a0a0b]/78"
             >
               <button
                 type="button"
                 onClick={() => onOpenThread?.(group.threadId)}
-                className="flex w-full flex-col gap-4 border-b border-white/10 bg-white/[0.045] p-4 text-left md:flex-row md:items-start md:justify-between"
+                className="rd-focus flex w-full flex-col gap-4 border-b border-white/10 bg-white/[0.025] p-4 text-left transition duration-200 hover:bg-white/[0.045] md:flex-row md:items-start md:justify-between"
               >
                 <div className="min-w-0">
                   <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -53,13 +53,13 @@ export const LiveQueue = ({
                     >
                       {titleCase(group.status)}
                     </Badge>
-                    <Badge tone={group.aiProvider === 'fallback' ? 'warn' : 'ai'}>
-                      AI {titleCase(group.aiProvider)}
+                    <Badge tone={group.aiProvider === 'ai_unavailable' ? 'warn' : 'ai'}>
+                      {aiProviderLabel(group.aiProvider)}
                     </Badge>
-                    <span className="text-xs text-slate-500">{timeAgo(group.latestAt)}</span>
+                    <span className="text-xs text-zinc-500">{timeAgo(group.latestAt)}</span>
                   </div>
-                  <h2 className="truncate text-base font-semibold text-slate-50">{group.title}</h2>
-                  <p className="mt-1 text-sm text-slate-400">{group.suggestedAction}</p>
+                  <h2 className="truncate text-base font-semibold text-zinc-50">{group.title}</h2>
+                  <p className="mt-1 text-sm text-zinc-400">{group.suggestedAction}</p>
                 </div>
                 <div className="grid min-w-[310px] grid-cols-4 gap-2 text-center">
                   <MiniMetric icon={<Layers3 />} label="Items" value={group.totalItems} />
@@ -67,24 +67,24 @@ export const LiveQueue = ({
                   <MiniMetric icon={<MessageCircleQuestion />} label="Rules" value={group.ruleQuestions} />
                   <MiniMetric icon={<ShieldCheck />} label="Safe" value={group.safeItems} />
                 </div>
-                <ChevronRight className="hidden h-5 w-5 text-slate-500 md:block" />
+                <ChevronRight className="hidden h-5 w-5 text-zinc-500 md:block" />
               </button>
 
               <div className="grid gap-4 p-4 xl:grid-cols-[260px_1fr]">
-                <div className="rounded-lg border border-white/10 bg-black/20 p-4">
+                <div className="rounded-lg border border-white/10 bg-black/25 p-4">
                   <RiskMeter value={group.riskScore} />
-                  <div className="mt-4 space-y-2 text-sm text-slate-400">
+                  <div className="mt-4 space-y-2 text-sm text-zinc-400">
                     <div className="flex justify-between gap-3">
                       <span>Top category</span>
-                      <span className="font-semibold text-slate-100">{titleCase(group.topCategory)}</span>
+                      <span className="font-semibold text-zinc-100">{titleCase(group.topCategory)}</span>
                     </div>
                     <div className="flex justify-between gap-3">
                       <span>High risk</span>
-                      <span className="font-semibold text-slate-100">{group.highRiskItems}</span>
+                      <span className="font-semibold text-zinc-100">{group.highRiskItems}</span>
                     </div>
                     <div className="flex justify-between gap-3">
                       <span>Duplicate clusters</span>
-                      <span className="font-semibold text-slate-100">{group.duplicateClusters}</span>
+                      <span className="font-semibold text-zinc-100">{group.duplicateClusters}</span>
                     </div>
                   </div>
                 </div>
@@ -100,7 +100,7 @@ export const LiveQueue = ({
                       />
                     ))
                   ) : (
-                    <div className="rounded-lg border border-emerald-400/20 bg-emerald-500/10 p-4 text-sm text-emerald-100">
+                    <div className="rounded-lg border border-white/10 bg-white/[0.035] p-4 text-sm text-zinc-300">
                       This thread has been analyzed. No items currently need moderator review.
                     </div>
                   )}
@@ -129,10 +129,10 @@ const MiniMetric = ({
   value: number;
 }) => (
   <div className="rounded-md border border-white/10 bg-black/20 p-2">
-    <div className="mx-auto mb-1 flex h-4 w-4 items-center justify-center text-slate-400">
+    <div className="mx-auto mb-1 flex h-4 w-4 items-center justify-center text-sky-200">
       {icon}
     </div>
-    <div className="text-sm font-semibold text-slate-100">{value}</div>
-    <div className="text-[10px] uppercase tracking-[0.1em] text-slate-500">{label}</div>
+    <div className="text-sm font-semibold text-zinc-100">{value}</div>
+    <div className="text-[10px] uppercase tracking-[0.1em] text-zinc-500">{label}</div>
   </div>
 );

@@ -9,24 +9,61 @@ import { createPost } from '../core/post';
 import { addTimelineEvent } from '../services/auditLogService';
 import { processNewContent } from '../services/moderationPipeline';
 import { getPolicy } from '../services/policyService';
+import { resetSubredditData } from '../services/resetService';
 import { getScope, runWithScope } from '../storage/keys';
+import { jsonGet, jsonSet, nowIso } from '../storage/redisRepository';
 
 export const triggers = new Hono();
+const ONE_TIME_LIVE_RESET_ID = 'live-demo-reset-2026-05-28';
+
+type ResetMarker = {
+  id: string;
+  resetAt: string;
+};
 
 const withPrefix = (kind: 't1' | 't3', id?: string) => {
   if (!id) return `${kind}_unknown`;
   return id.startsWith(`${kind}_`) ? id : `${kind}_${id}`;
 };
 
+const maybeRunOneTimeLiveReset = async () => {
+  const { subredditId } = getScope();
+  const markerKey = `rd:${subredditId}:maintenance:${ONE_TIME_LIVE_RESET_ID}`;
+  const marker = await jsonGet<ResetMarker | undefined>(markerKey, undefined);
+  if (marker) return false;
+
+  await resetSubredditData({ actorLabel: 'one-time live demo reset' });
+  await jsonSet<ResetMarker>(markerKey, {
+    id: ONE_TIME_LIVE_RESET_ID,
+    resetAt: nowIso(),
+  });
+  return true;
+};
+
 triggers.post('/on-app-install', async (c) => {
   try {
-    await getPolicy();
-    const post = await createPost();
     const input = await c.req.json<OnAppInstallRequest>();
+    const scope = getScope();
+    let post: Awaited<ReturnType<typeof createPost>>;
+    let didReset = false;
+
+    await runWithScope(
+      {
+        subredditId: input.subreddit?.id ?? scope.subredditId,
+        subredditName: input.subreddit?.name ?? scope.subredditName,
+      },
+      async () => {
+        await getPolicy();
+        didReset = await maybeRunOneTimeLiveReset();
+        post = await createPost();
+      }
+    );
 
     await addTimelineEvent({
       title: 'RedDefence AI installed',
-      detail: `Command center post created for ${input.subreddit?.name ?? 'this subreddit'}.`,
+      detail: `Command center post created for ${input.subreddit?.name ?? 'this subreddit'}${
+        didReset ? ' after one-time live-data reset' : ''
+      }.`,
       severity: 'success',
       source: 'system',
     });
@@ -34,7 +71,7 @@ triggers.post('/on-app-install', async (c) => {
     return c.json<TriggerResponse>(
       {
         status: 'success',
-        message: `Post created with id ${post.id}`,
+        message: `Post created with id ${post!.id}`,
       },
       200
     );

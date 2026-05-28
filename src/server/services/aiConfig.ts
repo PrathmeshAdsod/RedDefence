@@ -4,8 +4,9 @@ import { getScope, keys } from '../storage/keys';
 import { jsonGet, jsonSet, nowIso } from '../storage/redisRepository';
 
 export type AiConfig = {
-  provider: 'groq' | 'openai' | 'fallback';
+  provider: 'gemini' | 'groq' | 'openai';
   model: string;
+  geminiKey?: string | undefined;
   groqKey?: string | undefined;
   openAiKey?: string | undefined;
   keySource: AiConfigStatus['keySource'];
@@ -13,12 +14,18 @@ export type AiConfig = {
 };
 
 type StoredAiConfig = {
-  provider?: 'groq' | 'openai';
+  provider?: 'gemini' | 'groq' | 'openai';
   model?: string;
+  geminiKey?: string;
   groqKey?: string;
   openAiKey?: string;
   updatedAt?: string;
 };
+
+const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash-lite';
+const DEFAULT_GROQ_MODEL = 'llama-3.1-8b-instant';
+const DEFAULT_OPENAI_MODEL = 'gpt-4.1-mini';
+const staleGroqDefaults = new Set(['llama-3.3-70b-versatile']);
 
 const setting = async (name: string) => {
   const value = await settings.get<string>(name).catch(() => undefined);
@@ -26,9 +33,24 @@ const setting = async (name: string) => {
 };
 
 const normalizeProvider = (value?: string): AiConfig['provider'] => {
+  if (value === 'gemini') return 'gemini';
   if (value === 'openai') return 'openai';
   if (value === 'groq') return 'groq';
-  return 'groq';
+  return 'gemini';
+};
+
+const modelForProvider = (provider: AiConfig['provider'], value?: string) => {
+  const model = value?.trim();
+  if (provider === 'gemini') {
+    if (!model || !model.startsWith('gemini-')) return DEFAULT_GEMINI_MODEL;
+    return model;
+  }
+  if (provider === 'groq') {
+    if (!model || staleGroqDefaults.has(model)) return DEFAULT_GROQ_MODEL;
+    return model;
+  }
+  if (!model || model.startsWith('gemini-') || model.startsWith('llama-')) return DEFAULT_OPENAI_MODEL;
+  return model;
 };
 
 const getStoredAiConfig = async () => {
@@ -40,31 +62,33 @@ export const getAiConfig = async (): Promise<AiConfig> => {
   const stored = await getStoredAiConfig();
   const settingsProvider = await setting('AI_PROVIDER');
   const settingsModel = await setting('AI_MODEL');
+  const settingsGeminiKey = await setting('GEMINI_API_KEY');
   const settingsGroqKey = await setting('GROQ_API_KEY');
   const settingsOpenAiKey = await setting('OPENAI_API_KEY');
 
   const provider = normalizeProvider(
-    settingsProvider ?? stored.provider ?? process.env.AI_PROVIDER ?? 'groq'
+    settingsProvider ?? stored.provider ?? process.env.AI_PROVIDER ?? 'gemini'
   );
-  const model =
-    settingsModel ??
-    stored.model ??
-    process.env.AI_MODEL ??
-    (provider === 'groq' ? 'llama-3.1-8b-instant' : 'gpt-4.1-mini');
+  const model = modelForProvider(
+    provider,
+    settingsModel ?? stored.model ?? process.env.AI_MODEL
+  );
+  const geminiKey = settingsGeminiKey ?? stored.geminiKey ?? process.env.GEMINI_API_KEY;
   const groqKey = settingsGroqKey ?? stored.groqKey ?? process.env.GROQ_API_KEY;
   const openAiKey = settingsOpenAiKey ?? stored.openAiKey ?? process.env.OPENAI_API_KEY;
   const keySource: AiConfigStatus['keySource'] =
-    settingsGroqKey || settingsOpenAiKey
+    settingsGeminiKey || settingsGroqKey || settingsOpenAiKey
       ? 'devvit_settings'
-      : stored.groqKey || stored.openAiKey
+      : stored.geminiKey || stored.groqKey || stored.openAiKey
         ? 'reddefence_settings'
-        : process.env.GROQ_API_KEY || process.env.OPENAI_API_KEY
+        : process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY || process.env.OPENAI_API_KEY
           ? 'env'
           : 'none';
 
   return {
     provider,
     model,
+    geminiKey,
     groqKey,
     openAiKey,
     keySource,
@@ -74,11 +98,25 @@ export const getAiConfig = async (): Promise<AiConfig> => {
 
 export const getAiConfigStatus = async (): Promise<AiConfigStatus> => {
   const config = await getAiConfig();
-  const hasKey = Boolean(config.groqKey || config.openAiKey);
+  const activeProvider =
+    config.provider === 'gemini' && config.geminiKey
+      ? 'gemini'
+      : config.provider === 'groq' && config.groqKey
+      ? 'groq'
+      : config.provider === 'openai' && config.openAiKey
+        ? 'openai'
+        : config.geminiKey
+          ? 'gemini'
+          : config.openAiKey
+            ? 'openai'
+            : config.provider === 'groq' && config.groqKey
+              ? 'groq'
+              : 'ai_unavailable';
 
   return {
-    provider: hasKey ? config.provider : 'fallback',
+    provider: activeProvider,
     model: config.model,
+    hasGeminiKey: Boolean(config.geminiKey),
     hasGroqKey: Boolean(config.groqKey),
     hasOpenAiKey: Boolean(config.openAiKey),
     keySource: config.keySource,
@@ -88,11 +126,8 @@ export const getAiConfigStatus = async (): Promise<AiConfigStatus> => {
 
 export const saveAiConfig = async (input: SaveAiConfigRequest) => {
   const current = await getStoredAiConfig();
-  const provider = input.provider === 'openai' ? 'openai' : 'groq';
-  const model =
-    input.model?.trim() ||
-    current.model ||
-    (provider === 'groq' ? 'llama-3.1-8b-instant' : 'gpt-4.1-mini');
+  const provider = normalizeProvider(input.provider);
+  const model = modelForProvider(provider, input.model ?? current.model);
   const next: StoredAiConfig = {
     ...current,
     provider,
@@ -100,6 +135,9 @@ export const saveAiConfig = async (input: SaveAiConfigRequest) => {
     updatedAt: nowIso(),
   };
 
+  if (input.geminiKey?.trim()) {
+    next.geminiKey = input.geminiKey.trim();
+  }
   if (input.groqKey?.trim()) {
     next.groqKey = input.groqKey.trim();
   }

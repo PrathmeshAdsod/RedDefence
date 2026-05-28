@@ -23,7 +23,7 @@ export type Actor = 'ai' | 'moderator' | 'system';
 export type DuplicateStatus = 'open' | 'reviewed' | 'removed' | 'ignored';
 export type ThreadStatus = 'stable' | 'heated' | 'under_attack';
 export type RuleQuestionStatus = 'answered' | 'drafted' | 'ignored';
-export type AiProvider = 'openai' | 'groq' | 'fallback';
+export type AiProvider = 'gemini' | 'openai' | 'groq' | 'ai_unavailable';
 
 export type ModeratorAccess = {
   isModerator: boolean;
@@ -75,6 +75,7 @@ export type ContentDecision = {
   category: string;
   matchedRule?: string | undefined;
   evidence: string[];
+  safeWarningReply?: string | undefined;
   recommendedAction: string;
   actionTaken: string;
   status: DecisionStatus;
@@ -118,6 +119,7 @@ export type UserRiskProfile = {
   topReasons: string[];
   recommendation: string;
   trusted: boolean;
+  cooldownUntil?: string | undefined;
   updatedAt: string;
   lastActionAt?: string | undefined;
 };
@@ -217,13 +219,17 @@ export type DashboardStats = {
   subredditName: string;
   threatLevel: ThreatLevel;
   commentsAnalyzed: number;
+  postsAnalyzed: number;
   riskyUsers: number;
   duplicateSwarms: number;
   autoActions: number;
   modTimeSavedHours: number;
   currentMode: ModerationMode;
-  aiStatus: 'ready' | 'fallback' | 'offline' | 'groq';
+  aiStatus: 'gemini' | 'groq' | 'openai' | 'unavailable';
   emergencyShield: EmergencyShieldState;
+  lastAnalyzedAt?: string | undefined;
+  analyzedToday: number;
+  autoActionsToday: number;
 };
 
 export type DashboardResponse = {
@@ -236,6 +242,28 @@ export type DashboardResponse = {
   duplicateClusters: DuplicateCluster[];
   briefing: Briefing;
   timeline: IncidentTimelineEvent[];
+};
+
+export type PostDetail = {
+  threadId: string;
+  threadTitle: string;
+  permalink?: string | undefined;
+  postDecision?: ContentDecision | undefined;
+  commentDecisions: ContentDecision[];
+  ruleQuestions: RuleQuestion[];
+  riskScore: number;
+  status: ThreadStatus;
+  totalAnalyzed: number;
+  autoActionsCount: number;
+  warningsSentCount: number;
+  suggestedAction: string;
+  aiProvider: AiProvider | 'mixed';
+};
+
+export type UserHistory = {
+  profile: UserRiskProfile;
+  recentDecisions: ContentDecision[];
+  auditEntries: AuditLogEntry[];
 };
 
 export type ActionRequest = {
@@ -257,8 +285,9 @@ export type AskRedDefenceResponse = {
 };
 
 export type AiConfigStatus = {
-  provider: 'groq' | 'openai' | 'fallback';
+  provider: 'gemini' | 'groq' | 'openai' | 'ai_unavailable';
   model: string;
+  hasGeminiKey: boolean;
   hasGroqKey: boolean;
   hasOpenAiKey: boolean;
   keySource: 'devvit_settings' | 'reddefence_settings' | 'env' | 'none';
@@ -266,8 +295,9 @@ export type AiConfigStatus = {
 };
 
 export type SaveAiConfigRequest = {
-  provider?: 'groq' | 'openai';
+  provider?: 'gemini' | 'groq' | 'openai';
   model?: string;
+  geminiKey?: string;
   groqKey?: string;
   openAiKey?: string;
 };
@@ -293,4 +323,28 @@ export type ShadowPreview = {
   wouldReview: number;
   wouldAnswer: number;
   estimatedHoursSaved: number;
+};
+
+export type SseEventType =
+  | 'content_analyzed'
+  | 'action_taken'
+  | 'shield_activated'
+  | 'shield_deactivated'
+  | 'rule_answered'
+  | 'briefing_updated';
+
+export type SseEvent = {
+  type: SseEventType;
+  subredditId: string;
+  data: {
+    contentId?: string;
+    contentType?: ContentType;
+    author?: string;
+    riskScore?: number;
+    category?: string;
+    actionTaken?: string;
+    threadId?: string;
+    threadTitle?: string;
+  };
+  timestamp: string;
 };

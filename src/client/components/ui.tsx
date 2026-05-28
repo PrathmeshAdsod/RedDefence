@@ -25,13 +25,13 @@ export const Badge = ({
 }) => (
   <span
     className={cn(
-      'inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.08em]',
-      tone === 'good' && 'border-emerald-400/30 bg-emerald-400/10 text-emerald-200',
-      tone === 'warn' && 'border-amber-400/30 bg-amber-400/10 text-amber-200',
-      tone === 'danger' && 'border-rose-300/35 bg-rose-500/10 text-rose-100',
-      tone === 'info' && 'border-sky-400/30 bg-sky-400/10 text-sky-200',
-      tone === 'ai' && 'border-violet-400/30 bg-violet-400/10 text-violet-100',
-      tone === 'neutral' && 'border-white/10 bg-white/[0.06] text-slate-300'
+      'rd-badge inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[11px] font-semibold uppercase tracking-[0.08em]',
+      tone === 'good' && 'rd-badge-good',
+      tone === 'warn' && 'rd-badge-warn',
+      tone === 'danger' && 'rd-badge-danger',
+      tone === 'info' && 'rd-badge-info',
+      tone === 'ai' && 'rd-badge-ai',
+      tone === 'neutral' && 'rd-badge-neutral'
     )}
   >
     {children}
@@ -57,11 +57,11 @@ export const Button = ({
     onClick={onClick}
     disabled={disabled}
     className={cn(
-      'inline-flex min-h-9 items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm font-semibold transition hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-50',
-      tone === 'danger' && 'border-rose-300/35 bg-rose-500/10 text-rose-50 hover:bg-rose-500/20',
-      tone === 'good' && 'border-emerald-400/30 bg-emerald-500/15 text-emerald-50 hover:bg-emerald-500/25',
-      tone === 'ai' && 'border-violet-400/30 bg-violet-500/15 text-violet-50 hover:bg-violet-500/25',
-      tone === 'neutral' && 'border-white/10 bg-white/[0.06] text-slate-100 hover:bg-white/[0.1]'
+      'rd-focus rd-button inline-flex min-h-9 items-center justify-center gap-2 rounded-md border px-3 py-2 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-50',
+      tone === 'danger' && 'rd-button-danger',
+      tone === 'good' && 'rd-button-good',
+      tone === 'ai' && 'rd-button-ai',
+      tone === 'neutral' && 'rd-button-neutral'
     )}
   >
     {children}
@@ -83,18 +83,18 @@ export const Panel = ({
 }) => (
   <section
     className={cn(
-      'rounded-lg border border-white/10 bg-slate-950/58 shadow-[0_18px_70px_rgba(0,0,0,0.32)] backdrop-blur',
+      'rd-enter rd-panel rounded-lg border backdrop-blur',
       className
     )}
   >
     <div className="flex items-start justify-between gap-4 border-b border-white/10 px-5 py-4">
       <div>
         {eyebrow ? (
-          <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-slate-500">
+          <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-zinc-500">
             {eyebrow}
           </div>
         ) : null}
-        <h2 className="text-base font-semibold text-slate-50">{title}</h2>
+        <h2 className="text-base font-semibold text-zinc-50">{title}</h2>
       </div>
       {action}
     </div>
@@ -103,16 +103,16 @@ export const Panel = ({
 );
 
 export const EmptyState = ({ title, body }: { title: string; body: string }) => (
-  <div className="rounded-lg border border-dashed border-white/10 bg-white/[0.03] p-6 text-center">
-    <ShieldCheck className="mx-auto mb-3 h-8 w-8 text-emerald-300" />
-    <div className="font-semibold text-slate-100">{title}</div>
-    <p className="mt-1 text-sm text-slate-400">{body}</p>
+  <div className="rd-soft-panel rounded-lg border border-dashed p-6 text-center">
+    <ShieldCheck className="mx-auto mb-3 h-8 w-8 text-sky-200" />
+    <div className="font-semibold text-zinc-100">{title}</div>
+    <p className="mt-1 text-sm text-zinc-400">{body}</p>
   </div>
 );
 
 export const LoadingState = ({ label = 'Loading RedDefence' }: { label?: string }) => (
-  <div className="grid min-h-[320px] place-items-center text-slate-300">
-    <div className="flex items-center gap-3 rounded-lg border border-white/10 bg-white/[0.04] px-4 py-3">
+  <div className="grid min-h-[320px] place-items-center text-zinc-300">
+    <div className="rd-soft-panel flex items-center gap-3 rounded-lg border px-4 py-3">
       <Loader2 className="h-5 w-5 animate-spin text-sky-300" />
       <span>{label}</span>
     </div>
@@ -120,23 +120,15 @@ export const LoadingState = ({ label = 'Loading RedDefence' }: { label?: string 
 );
 
 export const RiskMeter = ({ value }: { value: number }) => {
-  const tone =
-    value >= 90
-      ? 'from-fuchsia-400 to-rose-300'
-      : value >= 75
-        ? 'from-amber-300 to-fuchsia-300'
-        : value >= 50
-          ? 'from-sky-300 to-amber-300'
-          : 'from-emerald-300 to-sky-300';
   return (
     <div className="w-full">
-      <div className="mb-1 flex items-center justify-between text-xs text-slate-400">
+      <div className="mb-1 flex items-center justify-between text-xs text-zinc-500">
         <span>Risk</span>
-        <span className="font-semibold text-slate-100">{value}/100</span>
+        <span className="font-semibold text-zinc-100">{value}/100</span>
       </div>
-      <div className="h-2 rounded-full bg-white/10">
+      <div className="rd-risk-track h-2 rounded-full">
         <div
-          className={cn('h-2 rounded-full bg-gradient-to-r', tone)}
+          className="rd-risk-fill h-2 rounded-full"
           style={{ width: `${Math.max(4, Math.min(100, value))}%` }}
         />
       </div>
@@ -162,8 +154,8 @@ export const Sparkline = ({ points }: { points: number[] }) => {
       <path d={d} fill="none" stroke="url(#spark)" strokeWidth="3" strokeLinecap="round" />
       <defs>
         <linearGradient id="spark" x1="0" x2="1">
-          <stop stopColor="#38bdf8" />
-          <stop offset="1" stopColor="#a78bfa" />
+          <stop stopColor="#fafafa" />
+          <stop offset="1" stopColor="#38bdf8" />
         </linearGradient>
       </defs>
     </svg>
@@ -185,9 +177,9 @@ export const threatBadge = (level: ThreatLevel) => {
 };
 
 export const ThreatIcon = ({ level }: { level: ThreatLevel }) => {
-  if (level === 'stable') return <ShieldCheck className="h-5 w-5 text-emerald-300" />;
-  if (level === 'heated') return <Flame className="h-5 w-5 text-amber-300" />;
-  return <ShieldAlert className="h-5 w-5 text-rose-300" />;
+  if (level === 'stable') return <ShieldCheck className="h-5 w-5 text-zinc-200" />;
+  if (level === 'heated') return <Flame className="h-5 w-5 text-sky-200" />;
+  return <ShieldAlert className="h-5 w-5 text-white" />;
 };
 
 export const KpiCard = ({
@@ -212,15 +204,15 @@ export const KpiCard = ({
             ? AlertTriangle
             : Gauge;
   return (
-    <div className="rounded-lg border border-white/10 bg-white/[0.055] p-4">
+    <div className="rd-enter rd-kpi rounded-lg border p-4 transition duration-200">
       <div className="mb-4 flex items-center justify-between">
-        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-slate-500">
+        <span className="text-xs font-semibold uppercase tracking-[0.12em] text-zinc-500">
           {label}
         </span>
-        <Icon className="h-4 w-4 text-slate-400" />
+        <Icon className="h-4 w-4 text-sky-200/90" />
       </div>
-      <div className="text-2xl font-semibold text-slate-50">{value}</div>
-      {sub ? <div className="mt-1 text-xs text-slate-500">{sub}</div> : null}
+      <div className="text-2xl font-semibold text-zinc-50">{value}</div>
+      {sub ? <div className="mt-1 text-xs text-zinc-500">{sub}</div> : null}
     </div>
   );
 };
@@ -230,7 +222,7 @@ export const ModeBadge = ({ mode }: { mode: ModerationMode }) => (
 );
 
 export const TimeBadge = ({ label }: { label: string }) => (
-  <span className="inline-flex items-center gap-1 text-xs text-slate-500">
+  <span className="inline-flex items-center gap-1 text-xs text-zinc-500">
     <Clock3 className="h-3.5 w-3.5" />
     {label}
   </span>

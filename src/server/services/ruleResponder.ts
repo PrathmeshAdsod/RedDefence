@@ -10,7 +10,6 @@ import {
 } from '../storage/redisRepository';
 import { addTimelineEvent, writeAuditLog } from './auditLogService';
 import { hasAbuseIntent, hasRuleQuestionIntent } from './aiClassifier';
-import { getAiConfig } from './aiConfig';
 import { generateJsonWithAi } from './llmService';
 import { getPolicy } from './policyService';
 
@@ -84,64 +83,25 @@ const detectionEvidence = (detected: DetectedRuleQuestion) => {
   return detected.evidence ?? [];
 };
 
-const parseJsonObject = (text: string) => {
-  const trimmed = text.trim();
-  try {
-    return JSON.parse(trimmed);
-  } catch {
-    const start = trimmed.indexOf('{');
-    const end = trimmed.lastIndexOf('}');
-    if (start >= 0 && end > start) {
-      return JSON.parse(trimmed.slice(start, end + 1));
-    }
-    throw new Error('No JSON object in model response');
-  }
-};
-
 const detectRuleQuestionWithAi = async (
   input: NewContentInput
 ): Promise<{ questionType: string; confidence: number; evidence: string[] } | undefined> => {
-  const { provider, groqKey, model } = await getAiConfig();
-  if (provider !== 'groq' || !groqKey) return undefined;
-
   try {
-    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${groqKey}`,
-        'Content-Type': 'application/json',
+    const ai = await generateJsonWithAi<Partial<AiRuleDetection>>({
+      system:
+        'Classify whether a Reddit comment is asking moderators about community rules, flair, links, removals, warnings, approvals, moderation bots, or RedDefence AI. Return only JSON with keys: is_rule_question, question_type, confidence, evidence. question_type must be one of rules_summary, flair_help, link_rules, removed_post, warning_help, approval_help, reddefence_help, general_rule_help, not_rule_question. A toxic complaint like "why this community is pathetic" is not a rule question unless it asks about rules/mod actions; classify it as not_rule_question.',
+      user: {
+        subreddit: input.subredditName,
+        thread_title: input.threadTitle,
+        text: input.text.slice(0, 1200),
       },
-      body: JSON.stringify({
-        model,
-        temperature: 0,
-        response_format: { type: 'json_object' },
-        messages: [
-          {
-            role: 'system',
-            content:
-              'Classify whether a Reddit comment is asking moderators about community rules, flair, links, removals, warnings, approvals, moderation bots, or RedDefence AI. Return only JSON with keys: is_rule_question, question_type, confidence, evidence. question_type must be one of rules_summary, flair_help, link_rules, removed_post, warning_help, approval_help, reddefence_help, general_rule_help, not_rule_question. A toxic complaint like "why this community is pathetic" is not a rule question unless it asks about rules/mod actions; classify it as not_rule_question.',
-          },
-          {
-            role: 'user',
-            content: JSON.stringify({
-              subreddit: input.subredditName,
-              thread_title: input.threadTitle,
-              text: input.text.slice(0, 1200),
-            }),
-          },
-        ],
-      }),
+      maxTokens: 260,
     });
-
-    if (!response.ok) return undefined;
-    const data = (await response.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const content = data.choices?.[0]?.message?.content;
-    if (!content) return undefined;
-
-    const parsed = parseJsonObject(content) as Partial<AiRuleDetection>;
-    if (!parsed.is_rule_question || !parsed.question_type) return undefined;
+    const parsed = ai.value;
+    if (ai.provider === 'ai_unavailable') {
+      console.warn('RedDefence AI rule-question detection unavailable:', ai.error);
+    }
+    if (!parsed?.is_rule_question || !parsed.question_type) return undefined;
     if (hasAbuseIntent(input.text) && !hasRuleQuestionIntent(input.text)) return undefined;
     return {
       questionType: parsed.question_type,
@@ -188,7 +148,7 @@ const getCommunityRules = async (subredditName: string): Promise<CommunityRule[]
   return [];
 };
 
-const fallbackRuleAnswer = (questionType: string, rules: CommunityRule[]) => {
+const baselineRuleAnswer = (questionType: string, rules: CommunityRule[]) => {
   if (questionType === 'rules_summary') {
     if (rules.length > 0) {
       const topRules = rules.map((rule, index) => {
@@ -223,7 +183,7 @@ export const buildRuleAnswer = async (
   originalQuestion?: string
 ) => {
   const rules = await getCommunityRules(subredditName);
-  const fallback = fallbackRuleAnswer(questionType, rules);
+  const baseline = baselineRuleAnswer(questionType, rules);
   const ai = await generateJsonWithAi<AiRuleAnswer>({
     system:
       'You write safe, concise Reddit moderator replies. Return JSON with one key: answer. Answer only the user question using the supplied subreddit rules and product facts. Do not promise approval. Do not argue. Do not mention hidden scoring. Keep the reply under 140 words.',
@@ -237,7 +197,7 @@ export const buildRuleAnswer = async (
         'RedDefence AI does not issue permanent bans.',
         'Moderation actions are logged with evidence and can be reviewed or rolled back by moderators.',
       ],
-      fallback,
+      baseline,
     },
     maxTokens: 420,
   });
@@ -245,18 +205,31 @@ export const buildRuleAnswer = async (
   const answer =
     ai.value && typeof ai.value.answer === 'string' && ai.value.answer.trim()
       ? ai.value.answer.trim()
-      : fallback;
-  return answer.slice(0, 1400);
+      : '';
+  const aiError =
+    answer
+      ? undefined
+      : ai.error ??
+        (ai.value ? 'AI returned JSON without a usable answer field' : 'AI returned no answer');
+  return {
+    answer: answer
+      ? answer.slice(0, 1400)
+      : 'AI answer generation is unavailable. Strict guardrails require moderator review before replying.',
+    aiGenerated: Boolean(answer),
+    aiError,
+  };
 };
 
 export const maybeCreateRuleQuestion = async (
   input: NewContentInput,
   decision?: ContentDecision
 ) => {
-  const deterministic = detectRuleQuestion(input.text, decision);
   const aiDetected =
-    deterministic || hasAbuseIntent(input.text) ? undefined : await detectRuleQuestionWithAi(input);
-  const detected: DetectedRuleQuestion | undefined = deterministic ?? aiDetected;
+    hasAbuseIntent(input.text) && !hasRuleQuestionIntent(input.text)
+      ? undefined
+      : await detectRuleQuestionWithAi(input);
+  const guardrailDetected = detectRuleQuestion(input.text, decision);
+  const detected: DetectedRuleQuestion | undefined = aiDetected ?? guardrailDetected;
   if (!detected) return undefined;
 
   const policy = await getPolicy();
@@ -266,25 +239,26 @@ export const maybeCreateRuleQuestion = async (
     !isAbusive &&
     (decision?.riskScore ?? 0) < policy.warningThreshold &&
     detected.confidence * 100 >= policy.ruleQuestionAutoReplyThreshold;
+  const { subredditId, subredditName } = getScope();
+  const generatedAnswer = await buildRuleAnswer(
+    detected.questionType,
+    input.subredditName ?? subredditName,
+    input.text
+  );
   const status: RuleQuestion['status'] =
-    shouldAutoAnswer
+    shouldAutoAnswer && generatedAnswer.aiGenerated
       ? 'answered'
       : detected.confidence >= 0.7
         ? 'drafted'
         : 'ignored';
 
-  const { subredditId, subredditName } = getScope();
   const question: RuleQuestion = {
     id: makeId('question'),
     contentId: input.contentId,
     author: input.author,
     questionType: detected.questionType,
     excerpt: input.text.slice(0, 220),
-    answer: await buildRuleAnswer(
-      detected.questionType,
-      input.subredditName ?? subredditName,
-      input.text
-    ),
+    answer: generatedAnswer.answer,
     confidence: detected.confidence,
     status,
     createdAt: nowIso(),
@@ -299,7 +273,7 @@ export const maybeCreateRuleQuestion = async (
     Date.parse(question.createdAt)
   );
 
-  if (!shouldAutoAnswer) {
+  if (!shouldAutoAnswer || !generatedAnswer.aiGenerated) {
     await writeAuditLog({
       actionType: status === 'drafted' ? 'rule_question_answer_drafted' : 'rule_question_ignored',
       actor: 'ai',
@@ -311,6 +285,12 @@ export const maybeCreateRuleQuestion = async (
       matchedRule: 'Community rules guidance',
       evidence: [
         `Detected ${detected.questionType.replace(/_/g, ' ')} question`,
+        ...(!generatedAnswer.aiGenerated
+          ? [
+              'AI answer generation unavailable; auto-reply blocked by strict guardrails',
+              ...(generatedAnswer.aiError ? [`AI provider note: ${generatedAnswer.aiError}`] : []),
+            ]
+          : []),
         ...(isAbusive ? ['Auto-answer suppressed because the comment also contains abuse'] : []),
         ...detectionEvidence(detected),
       ],
@@ -319,7 +299,7 @@ export const maybeCreateRuleQuestion = async (
     });
   }
 
-  if (shouldAutoAnswer && realThingId(input.contentId)) {
+  if (shouldAutoAnswer && generatedAnswer.aiGenerated && realThingId(input.contentId)) {
     try {
       await reddit.submitComment({
         id: asThingId(input.contentId),

@@ -11,13 +11,14 @@ import type {
   IncidentTimelineEvent,
   ModeratorAccess,
   PolicyConfig,
+  PostDetail,
   RuleQuestion,
   ShadowPreview,
   ThreadQueueGroup,
   ThreadRisk,
   UserRiskProfile,
 } from '../shared/types';
-import { Layout, type PageKey } from './components/Layout';
+import { Layout, type PageKey, type ThemeMode } from './components/Layout';
 import { LoadingState } from './components/ui';
 import { api } from './lib/api';
 import { Overview } from './pages/Overview';
@@ -30,6 +31,7 @@ import { PolicyLab } from './pages/PolicyLab';
 import { IncidentTimeline } from './pages/IncidentTimeline';
 import { AuditLog } from './pages/AuditLog';
 import { Settings } from './pages/Settings';
+import { PostDetailPage } from './pages/PostDetail';
 
 type AppState = {
   dashboard?: DashboardResponse;
@@ -45,8 +47,21 @@ type AppState = {
   preview?: ShadowPreview;
 };
 
+const themeKey = 'reddefence-theme';
+
+const getInitialTheme = (): ThemeMode => {
+  try {
+    const stored = window.localStorage.getItem(themeKey);
+    if (stored === 'light' || stored === 'dark') return stored;
+    return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  } catch {
+    return 'dark';
+  }
+};
+
 export const App = () => {
   const [page, setPage] = useState<PageKey>('overview');
+  const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [state, setState] = useState<AppState>({
     decisions: [],
     threadQueue: [],
@@ -61,6 +76,18 @@ export const App = () => {
   const [error, setError] = useState<string | null>(null);
   const [accessDenied, setAccessDenied] = useState<ModeratorAccess | undefined>();
   const [selectedUser, setSelectedUser] = useState<UserRiskProfile | undefined>();
+  const [postDetail, setPostDetail] = useState<PostDetail | undefined>();
+  const [postDetailLoading, setPostDetailLoading] = useState(false);
+  const [livePolling, setLivePolling] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem(themeKey, theme);
+    } catch {
+      // Ignore blocked storage; the visible theme still updates for this session.
+    }
+  }, [theme]);
 
   const refresh = useCallback(async () => {
     setBusy(true);
@@ -69,9 +96,11 @@ export const App = () => {
       const access = await api.access();
       if (!access.isModerator) {
         setAccessDenied(access);
+        setLivePolling(false);
         return;
       }
       setAccessDenied(undefined);
+      setLivePolling(true);
 
       const [
         dashboard,
@@ -114,6 +143,7 @@ export const App = () => {
         if (!current) return users[0];
         return users.find((user) => user.username === current.username) ?? users[0];
       });
+
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to load RedDefence';
       if (message.includes('only to moderators')) {
@@ -128,6 +158,40 @@ export const App = () => {
       setBusy(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (!livePolling) return;
+
+    const poll = () => {
+      void Promise.all([
+        api.dashboard(),
+        api.liveFeed(),
+        api.threadQueue(),
+        api.ruleQuestions(),
+        api.auditLog(),
+        api.timeline(),
+      ])
+        .then(([dashboard, decisions, threadQueue, questions, audit, timeline]) => {
+          setState((current) => ({
+            ...current,
+            dashboard,
+            decisions,
+            threadQueue,
+            questions,
+            audit,
+            timeline,
+          }));
+        })
+        .catch(() => {
+          // Background refresh should never interrupt moderation work.
+        });
+    };
+
+    const interval = window.setInterval(poll, 8000);
+    return () => {
+      window.clearInterval(interval);
+    };
+  }, [livePolling]);
 
   useEffect(() => {
     queueMicrotask(() => void refresh());
@@ -148,6 +212,19 @@ export const App = () => {
     },
     [refresh]
   );
+
+  const openPostDetail = useCallback(async (threadId: string) => {
+    setPage('post_detail' as PageKey);
+    setPostDetailLoading(true);
+    try {
+      const detail = await api.postDetail(threadId);
+      setPostDetail(detail);
+    } catch {
+      setPostDetail(undefined);
+    } finally {
+      setPostDetailLoading(false);
+    }
+  }, []);
 
   const onShield = useCallback(
     () => run(() => api.activateShield(state.policy?.emergencyShieldDurationMinutes ?? 30)),
@@ -198,6 +275,25 @@ export const App = () => {
       return <LoadingState />;
     }
 
+    // Post detail page
+    if (page === ('post_detail' as PageKey)) {
+      if (postDetailLoading) return <LoadingState label="Loading post analysis..." />;
+      if (!postDetail) {
+        return (
+          <div className="rd-enter rounded-lg border border-white/10 bg-white/[0.035] p-8 text-center text-zinc-400">
+            No analysis data found for this post yet. Content is analyzed as it arrives.
+          </div>
+        );
+      }
+      return (
+        <PostDetailPage
+          detail={postDetail}
+          onBack={() => setPage('live')}
+          onAction={onAction}
+        />
+      );
+    }
+
     if (page === 'overview') {
       return (
         <Overview
@@ -211,6 +307,7 @@ export const App = () => {
             timeline: state.timeline.slice(0, 8),
           }}
           onNavigate={(next) => setPage(next as PageKey)}
+          onOpenThread={openPostDetail}
         />
       );
     }
@@ -221,10 +318,7 @@ export const App = () => {
           groups={state.threadQueue}
           decisions={state.decisions}
           onAction={onAction}
-          onOpenThread={(threadId) => {
-            const thread = state.threads.find((item) => item.threadId === threadId);
-            if (thread) setPage('threads');
-          }}
+          onOpenThread={openPostDetail}
         />
       );
     }
@@ -235,6 +329,8 @@ export const App = () => {
           selected={selectedUser}
           onSelect={setSelectedUser}
           onTrusted={(user) => run(() => api.trustUser(user.username))}
+          onWarn={(user) => run(() => api.warnUser(user.username))}
+          onCooldown={(user, mins) => run(() => api.cooldownUser(user.username, mins))}
         />
       );
     }
@@ -244,7 +340,7 @@ export const App = () => {
           threads={state.threads}
           onShield={onShield}
           onReminder={(thread) => run(() => api.dropReminder(thread.threadId))}
-          onReviewThread={() => setPage('live')}
+          onReviewThread={(thread) => void openPostDetail(thread.threadId)}
         />
       );
     }
@@ -278,7 +374,7 @@ export const App = () => {
     if (page === 'timeline') return <IncidentTimeline events={state.timeline} />;
     if (page === 'audit') return <AuditLog entries={state.audit} onRollback={onRollbackAudit} />;
     return <Settings />;
-  }, [state, page, selectedUser, onAction, onShield, onRollbackAudit, savePolicy, run]);
+  }, [state, page, selectedUser, onAction, onShield, onRollbackAudit, savePolicy, run, postDetail, postDetailLoading, openPostDetail]);
 
   if (accessDenied) {
     return <AccessDenied access={accessDenied} />;
@@ -292,10 +388,13 @@ export const App = () => {
       mode={state.policy?.mode ?? state.dashboard?.policy.mode}
       onShield={onShield}
       onRefresh={refresh}
+      theme={theme}
+      onToggleTheme={() => setTheme((current) => (current === 'dark' ? 'light' : 'dark'))}
       busy={busy}
+      livePolling={livePolling}
     >
       {error ? (
-        <div className="mb-4 rounded-lg border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-100">
+        <div className="mb-4 rounded-lg border border-white/15 bg-white/[0.045] px-4 py-3 text-sm text-zinc-100">
           {error}
         </div>
       ) : null}
@@ -311,18 +410,20 @@ createRoot(document.getElementById('root')!).render(
 );
 
 const AccessDenied = ({ access }: { access: ModeratorAccess }) => (
-  <div className="relative grid min-h-screen place-items-center overflow-hidden bg-[#050812] px-6 text-slate-100">
-    <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_20%_0%,rgba(14,165,233,0.18),transparent_34%),radial-gradient(circle_at_80%_10%,rgba(99,102,241,0.16),transparent_32%),linear-gradient(180deg,rgba(8,13,28,0.94),rgba(2,6,23,0.99))]" />
-    <div className="relative max-w-md rounded-lg border border-white/10 bg-slate-950/70 p-6 text-center shadow-[0_18px_70px_rgba(0,0,0,0.36)] backdrop-blur">
-      <div className="mx-auto mb-5 grid h-14 w-14 place-items-center rounded-lg border border-sky-300/35 bg-sky-400/10">
+  <div className="rd-app relative grid min-h-screen place-items-center overflow-hidden px-6">
+    <div className="rd-backdrop pointer-events-none absolute inset-0" />
+    <div className="rd-grid pointer-events-none absolute inset-0 opacity-70" />
+    <div className="rd-scanline pointer-events-none absolute left-0 right-0 top-0" />
+    <div className="rd-panel relative max-w-md rounded-lg border p-6 text-center backdrop-blur">
+      <div className="rd-icon-tile mx-auto mb-5 grid h-14 w-14 place-items-center rounded-lg border">
         <LockKeyhole className="h-7 w-7 text-sky-100" />
       </div>
       <h1 className="text-xl font-semibold">Moderator Access Required</h1>
-      <p className="mt-3 text-sm leading-6 text-slate-400">
+      <p className="mt-3 text-sm leading-6 text-zinc-400">
         RedDefence AI is visible only to moderators of r/{access.subredditName}. Dashboard data,
         queues, policy controls, and actions are blocked for everyone else.
       </p>
-      <div className="mt-5 inline-flex items-center gap-2 rounded-md border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-slate-300">
+      <div className="rd-soft-panel mt-5 inline-flex items-center gap-2 rounded-md border px-3 py-2 text-xs font-semibold uppercase tracking-[0.12em] text-zinc-300">
         <Shield className="h-4 w-4 text-sky-200" />
         Protected Mod Tool
       </div>

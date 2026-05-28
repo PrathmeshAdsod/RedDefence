@@ -14,11 +14,11 @@ export const AuditLog = ({
     {entries.length ? (
       <div className="space-y-3">
         {entries.map((entry) => (
-          <div key={entry.id} className="rounded-lg border border-white/10 bg-white/[0.045] p-4">
+          <div key={entry.id} className="rounded-lg border border-white/10 bg-[#0a0a0b]/78 p-4">
             <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="font-semibold text-slate-50">{titleCase(entry.actionType)}</h3>
+                  <h3 className="font-semibold text-zinc-50">{titleCase(entry.actionType)}</h3>
                   <Badge tone={entry.actor === 'ai' ? 'ai' : entry.actor === 'moderator' ? 'info' : 'neutral'}>
                     {titleCase(entry.actor)}
                   </Badge>
@@ -27,8 +27,8 @@ export const AuditLog = ({
                   </Badge>
                   <Badge tone="neutral">{timeAgo(entry.timestamp)}</Badge>
                 </div>
-                <p className="mt-1 text-sm text-slate-500">
-                  {entry.author ? `u/${entry.author}` : entry.contentId} · {entry.matchedRule ?? 'No rule'}
+                <p className="mt-1 text-sm text-zinc-500">
+                  {entry.author ? `u/${entry.author}` : entry.contentId} - {entry.matchedRule ?? 'No rule'}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -44,7 +44,7 @@ export const AuditLog = ({
             {entry.evidence?.length ? (
               <div className="mt-3 grid gap-2 md:grid-cols-2">
                 {entry.evidence.slice(0, 4).map((evidence) => (
-                  <div key={evidence} className="rounded-md border border-white/10 bg-black/20 p-2 text-sm text-slate-400">
+                  <div key={evidence} className="rounded-md border border-white/10 bg-black/20 p-2 text-sm text-zinc-400">
                     {evidence}
                   </div>
                 ))}

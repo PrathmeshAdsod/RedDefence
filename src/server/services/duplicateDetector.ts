@@ -33,6 +33,8 @@ const realThingId = (contentId?: string) => {
   return Boolean(contentId && /^t[13]_[a-z0-9]+$/i.test(contentId));
 };
 
+const LIVE_REDDIT_REMOVALS_ENABLED = false;
+
 const asThingId = (contentId: string) => {
   return contentId as `t1_${string}` | `t3_${string}`;
 };
@@ -275,6 +277,10 @@ export const removeDuplicateCluster = async (id: string) => {
   const errors: string[] = [];
   for (const contentId of cluster.contentIds) {
     if (!realThingId(contentId)) continue;
+    if (!LIVE_REDDIT_REMOVALS_ENABLED) {
+      errors.push(`${contentId}: live Reddit removal blocked by safety kill switch`);
+      continue;
+    }
     try {
       await reddit.remove(asThingId(contentId), true);
     } catch (error) {

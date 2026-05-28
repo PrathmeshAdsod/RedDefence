@@ -24,7 +24,7 @@ Reddit moderators face more than individual bad comments:
 RedDefence gives moderators:
 
 - **Defence Command Center** for a fast, premium overview of subreddit risk.
-- **Toxicity Shield** with AI scoring plus deterministic fallback.
+- **Toxicity Shield** with AI-first scoring, Gemini/OpenAI support, and strict fail-closed guardrails.
 - **Duplicate Swarm Detection** for exact, normalized, near-duplicate, and link patterns.
 - **Risky User Profiles** with negative signals, positive signals, and scoped recommendations.
 - **Thread War Room** to see which discussions are stable, heated, or under attack.
@@ -94,4 +94,4 @@ RedDefence is designed for moderator control:
 - Hono-style Devvit server routes
 - Devvit Redis
 - Devvit triggers
-- Server-side AI provider integration with Groq/OpenAI support and fallback scoring
+- Server-side AI provider integration with Gemini/OpenAI support and strict fail-closed guardrails
