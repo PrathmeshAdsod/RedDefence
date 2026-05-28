@@ -123,7 +123,7 @@ If the Devvit settings CLI returns a settings RPC error, open the installed RedD
 
 ```txt
 Provider: Gemini
-Model: gemini-2.5-flash-lite
+Model: gemini-2.5-flash
 Gemini API key: your Gemini key
 ```
 
